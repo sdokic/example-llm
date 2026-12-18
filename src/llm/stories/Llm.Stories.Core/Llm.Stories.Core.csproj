@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <!-- Managed wrapper over Intel oneMKL (Apache-2.0). The native binaries come from
+         Llm.Stories.Trainer, so this library works without them (the factory falls back). -->
+    <PackageReference Include="MKL.NET" Version="1.7.0" />
+  </ItemGroup>
+
+</Project>

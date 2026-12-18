@@ -1,0 +1,55 @@
+<figure class="mb-3" [class.tensor-output]="isOutput()">
+  <figcaption class="small fw-semibold font-monospace">
+    {{ name() }}
+    @if (isOutput()) { <span class="ms-2 small fw-normal">Output</span> }
+    @if (info(); as text) {
+      <button
+        type="button"
+        class="btn btn-link p-0 ms-1 align-middle lh-1 fs-5 text-decoration-none info-btn"
+        [attr.aria-expanded]="infoOpen()"
+        [attr.aria-label]="'About ' + name()"
+        [attr.title]="text"
+        (click)="infoOpen.set(!infoOpen())"
+      >ⓘ</button>
+    }
+  </figcaption>
+  @if (info() && infoOpen()) {
+    <p class="small text-body-secondary fw-normal mb-1" role="note">{{ info() }}</p>
+  }
+  <ul class="list-unstyled d-flex flex-wrap gap-1 mb-0 tabular">
+    @for (c of cells(); track $index; let i = $index) {
+      @if (selectable() || jump()) {
+        <li>
+          <button
+            type="button"
+            class="cell cell-button"
+            [class.neg]="c.negative"
+            [class.pos]="!c.negative"
+            [style.--a]="c.alpha"
+            [attr.title]="c.label + ': ' + c.exact"
+            [attr.aria-label]="name() + ' ' + c.label + ': ' + c.exact"
+            [attr.aria-pressed]="jump() ? null : selected() === i"
+            [attr.data-index]="i"
+            (click)="picked.emit(i)"
+          >
+            <span class="cell-label">{{ c.label }}</span>
+            <span>{{ c.text }}</span>
+          </button>
+        </li>
+      } @else {
+        <li
+          class="cell"
+          [class.neg]="c.negative"
+          [class.pos]="!c.negative"
+          [style.--a]="c.alpha"
+          tabindex="0"
+          [attr.title]="c.label + ': ' + c.exact"
+          [attr.aria-label]="name() + ' ' + c.label + ': ' + c.exact"
+        >
+          <span class="cell-label">{{ c.label }}</span>
+          <span>{{ c.text }}</span>
+        </li>
+      }
+    }
+  </ul>
+</figure>

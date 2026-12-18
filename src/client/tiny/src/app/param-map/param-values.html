@@ -1,0 +1,128 @@
+<div class="param-values" data-testid="param-values">
+  <div class="row g-2 align-items-end mb-2">
+    <div class="col-12 col-sm-4">
+      <label class="form-label small mb-1" for="pv-filter">Filter tensor names</label>
+      <input
+        id="pv-filter"
+        type="search"
+        class="form-control form-control-sm"
+        autocomplete="off"
+        [value]="filter()"
+        (input)="setFilter($event)"
+      />
+    </div>
+    <div class="col-12 col-sm-4">
+      <label class="form-label small mb-1" for="pv-tensor">Tensor</label>
+      <select
+        id="pv-tensor"
+        class="form-select form-select-sm"
+        [disabled]="visibleNames().length === 0"
+        [value]="current()?.name ?? ''"
+        (change)="chooseTensor($event)"
+      >
+        @for (name of visibleNames(); track name) {
+          <option [value]="name" [selected]="name === current()?.name">{{ name }}</option>
+        }
+      </select>
+    </div>
+    <form class="col-12 col-sm-4" (submit)="submitLookup($event)" novalidate>
+      <label class="form-label small mb-1" for="pv-index">Go to index</label>
+      <div class="input-group input-group-sm">
+        <input
+          id="pv-index"
+          type="text"
+          inputmode="numeric"
+          class="form-control"
+          autocomplete="off"
+          [value]="lookup()"
+          [class.is-invalid]="lookupError() !== null"
+          [attr.aria-invalid]="lookupError() !== null"
+          [attr.aria-describedby]="lookupError() ? 'pv-index-error' : null"
+          (input)="setLookup($event)"
+        />
+        <button type="submit" class="btn btn-outline-primary" [disabled]="!current()">
+          {{ selectable() ? 'Select' : 'Show' }}
+        </button>
+      </div>
+    </form>
+  </div>
+  <p id="pv-index-error" class="small text-danger mb-2" role="alert" data-testid="pv-index-error">
+    {{ lookupError() }}
+  </p>
+  <p class="small text-body-secondary mb-2" aria-live="polite" data-testid="pv-notice">
+    {{ notice() }}
+  </p>
+
+  @if (selectionLabel(); as label) {
+    <p class="small mb-2" data-testid="pv-selected">
+      Selected: <strong>{{ label }}</strong>
+      @if (selectionHidden()) {
+        <span class="text-body-secondary"> (not in the rows shown)</span>
+        <button type="button" class="btn btn-sm btn-outline-secondary ms-1" (click)="showSelected()">
+          Reveal selected
+        </button>
+      }
+    </p>
+  }
+
+  @if (current(); as t) {
+    <div class="table-responsive">
+      <table class="table table-sm tabular">
+        <caption class="small">
+          {{ t.name }}: {{ count() }} values, shown as the displayed {{ t.shape.join(' x ') }} matrix. Rows
+          {{ range().start }} to {{ range().end - 1 }}, page {{ page() + 1 }} of {{ pages() }}.
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Index</th>
+            <th scope="col">Row</th>
+            <th scope="col">Column</th>
+            <th scope="col">{{ valueLabel() }}</th>
+            @if (selectable()) {
+              <th scope="col"><span class="visually-hidden">Action</span></th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (r of rows(); track r.index) {
+            <tr [class.table-active]="isSelected(r.index)">
+              <th scope="row">{{ r.index }}</th>
+              <td>{{ r.row }}</td>
+              <td>{{ r.col }}</td>
+              <td>{{ r.value }}</td>
+              @if (selectable()) {
+                <td>
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-outline-primary py-0"
+                    [attr.aria-pressed]="isSelected(r.index)"
+                    [attr.aria-label]="'Select ' + t.name + ' index ' + r.index"
+                    (click)="choose(r.index)"
+                  >
+                    Select
+                  </button>
+                </td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <div class="d-flex gap-2 align-items-center">
+      <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="page() === 0" (click)="go(-1)">
+        Previous page
+      </button>
+      <button
+        type="button"
+        class="btn btn-sm btn-outline-secondary"
+        [disabled]="page() >= pages() - 1"
+        (click)="go(1)"
+      >
+        Next page
+      </button>
+      <span class="small text-body-secondary">Page {{ page() + 1 }} of {{ pages() }}</span>
+    </div>
+  } @else {
+    <p class="small" data-testid="pv-empty">No tensor matches "{{ filter() }}". Clear the filter to see every tensor.</p>
+  }
+</div>

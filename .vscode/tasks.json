@@ -1,0 +1,154 @@
+{
+   "version": "2.0.0",
+   "tasks": [
+      {
+         "label": "Build Llm.Trainer (Debug)",
+         "type": "process",
+         "command": "dotnet",
+         "args": [
+            "build",
+            "src/llm/tiny/Llm.Trainer/Llm.Trainer.csproj",
+            "-c",
+            "Debug",
+            "/property:GenerateFullPaths=true",
+            "/consoleloggerparameters:NoSummary"
+         ],
+         "options": {
+            "cwd": "${workspaceFolder}"
+         },
+         "group": "build",
+         "presentation": {
+            "reveal": "silent"
+         },
+         "problemMatcher": "$msCompile"
+      },
+      {
+         "label": "Debug Llm.Trainer: make-corpus",
+         "type": "shell",
+         "command": "dotnet run -c Debug --project src/llm/tiny/Llm.Trainer -- make-corpus --seed 42 --out data/corpus.txt",
+         "options": {
+            "cwd": "${workspaceFolder}"
+         },
+         "presentation": {
+            "panel": "dedicated",
+            "group": "llm"
+         },
+         "problemMatcher": "$msCompile"
+      },
+      {
+         "label": "Debug Llm.Trainer: train",
+         "type": "shell",
+         "command": "dotnet run -c Debug --project src/llm/tiny/Llm.Trainer -- train --seed 42 --steps 100 --log-every 10 --corpus data/corpus.txt --out data/weights-debug.json",
+         "options": {
+            "cwd": "${workspaceFolder}"
+         },
+         "presentation": {
+            "panel": "dedicated",
+            "group": "llm"
+         },
+         "problemMatcher": "$msCompile"
+      },
+      {
+         "label": "Start API",
+         "type": "process",
+         "command": "dotnet",
+         "args": [
+            "run",
+            "--project",
+            "src/llm/tiny/Llm.Api/Llm.Api.csproj",
+            "--launch-profile",
+            "http"
+         ],
+         "options": {
+            "cwd": "${workspaceFolder}"
+         },
+         "isBackground": true,
+         "presentation": {
+            "panel": "dedicated",
+            "group": "llm"
+         },
+         "problemMatcher": "$msCompile"
+      },
+      {
+         "label": "Start Angular",
+         "type": "shell",
+         "command": "npm",
+         "args": ["start"],
+         "options": {
+            "cwd": "${workspaceFolder}/src/client/tiny"
+         },
+         "isBackground": true,
+         "presentation": {
+            "panel": "dedicated",
+            "group": "llm"
+         },
+         "problemMatcher": []
+      },
+      {
+         "label": "Start API and Angular",
+         "dependsOn": [
+            "Start API",
+            "Start Angular"
+         ],
+         "dependsOrder": "parallel",
+         "problemMatcher": [],
+         "runOptions": {
+            "runOn": "default"
+         }
+      },
+      {
+         "label": "Start Stories API",
+         "type": "process",
+         "command": "dotnet",
+         "args": [
+            "run",
+            "--project",
+            "src/llm/stories/Llm.Stories.Api/Llm.Stories.Api.csproj",
+            "--launch-profile",
+            "http"
+         ],
+         "options": {
+            "cwd": "${workspaceFolder}"
+         },
+         "isBackground": true,
+         "presentation": {
+            "panel": "dedicated",
+            "group": "stories"
+         },
+         "problemMatcher": "$msCompile"
+      },
+      {
+         "label": "Start Stories Angular",
+         "type": "shell",
+         "command": "npm",
+         "args": ["start"],
+         "options": {
+            "cwd": "${workspaceFolder}/src/client/stories"
+         },
+         "isBackground": true,
+         "presentation": {
+            "panel": "dedicated",
+            "group": "stories"
+         },
+         "problemMatcher": []
+      },
+      {
+         "label": "Start Stories API and Angular",
+         "dependsOn": [
+            "Start Stories API",
+            "Start Stories Angular"
+         ],
+         "dependsOrder": "parallel",
+         "problemMatcher": []
+      },
+      {
+         "label": "Start all (both apps)",
+         "dependsOn": [
+            "Start API and Angular",
+            "Start Stories API and Angular"
+         ],
+         "dependsOrder": "parallel",
+         "problemMatcher": []
+      }
+   ]
+}

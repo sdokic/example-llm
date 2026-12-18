@@ -1,0 +1,69 @@
+# Build output
+**/bin/
+**/obj/
+[Dd]ebug/
+[Rr]elease/
+[Oo]ut/
+x64/
+x86/
+TestResults/
+[Tt]est[Rr]esult*/
+[Bb]uild[Ll]og.*
+*.trx
+
+# Angular client
+src/client/tiny/node_modules/
+src/client/tiny/dist/
+.angular/
+**/node_modules/
+
+# IDE and user-specific files
+.vs/
+*.user
+*.suo
+*.rsuser
+*.userosscache
+*.sln.docstates
+.tmp
+
+# Logs
+logs/
+*.log
+
+# Secrets and per-machine settings (keep out of the repo)
+.env
+.env.*
+!.env.example
+!.env.*.example
+secrets/*
+!secrets/*.example
+!secrets/.gitkeep
+certs
+**/appsettings.*.local.json
+*.pfx
+*.p12
+*.pem
+*.key
+*.kdbx
+
+# Backups and dumps
+*.dump
+*.bak
+
+# Test scratch output
+.test-tmp/
+
+# TinyStories dataset files and slices (large, downloaded)
+TinyStories-*.txt
+data/tinystories/
+
+# Stories model: encoded token files (made by the encode command; the tokenizer file is not ignored)
+data/stories/*.bin
+data/stories/*.tokens.*
+data/stories/*.ckpt
+data/stories/*.ckpt.tmp
+data/stories/*.tmp
+data/stories/train-log*.csv
+
+# Experiment runs (weights, checkpoints, logs)
+data/stories/run-*/

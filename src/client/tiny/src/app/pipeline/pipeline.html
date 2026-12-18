@@ -1,0 +1,100 @@
+<section aria-labelledby="pipe-title" [attr.aria-busy]="store.forwardUpdating()">
+   <h2 id="pipe-title" class="h5">
+      Pipeline walkthrough
+      @if (store.forwardUpdating()) {
+      <span class="badge text-bg-warning ms-2 align-middle">Updating...</span>
+      }
+   </h2>
+   <div [class.opacity-50]="store.forwardUpdating()" [attr.data-outdated]="store.forwardUpdating() ? '' : null">
+      @if (store.forward(); as fwd) {
+      <nav class="d-flex align-items-center gap-2 mb-2" aria-label="Pipeline stages">
+         <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="store.stageIndex() === 0"
+            (click)="chooseStage(store.stageIndex() - 1)">
+            Back
+         </button>
+         <span class="flex-grow-1 text-center small" aria-live="polite">
+            Stage {{ store.stageIndex() + 1 }} of {{ stages.length }}: <strong>{{ store.stage().title }}</strong>
+         </span>
+         <button type="button" class="btn btn-sm btn-outline-secondary"
+            [disabled]="store.stageIndex() === stages.length - 1" (click)="chooseStage(store.stageIndex() + 1)">
+            Next
+         </button>
+      </nav>
+      <div class="d-flex flex-wrap gap-1 mb-3">
+         @for (s of stages; track s.id; let i = $index) {
+         <button type="button" class="btn btn-sm"            [style.min-width.rem]="s.id === 'final' ? 12 : null" [class.btn-secondary]="store.stageIndex() === i"
+            [class.btn-outline-secondary]="store.stageIndex() !== i"
+            [attr.aria-current]="store.stageIndex() === i ? 'step' : null" (click)="chooseStage(i)">
+            {{ s.title }}
+         </button>
+         }
+      </div>
+
+      <div data-tour="pipeline-stage" class="calculation-layout" [class.has-calculation]="selection() !== null">
+         <div class="stage-values">
+         <p>{{ store.stage().explain }}</p>
+         @if (store.stage().id === 'tokens') {
+         <p class="tabular mb-0">
+            Token ids: {{ fwd.tokens.join(', ') }}. Position {{ store.position() }} is
+            <strong>{{ label(fwd.tokenTexts[store.position()]) }}</strong>.
+         </p>
+         } @else {
+         @if (store.stage().id !== 'final') {
+         <p class="small text-body-secondary"><span class="text-highlight">Values for position {{ store.position()
+               }}</span>.</p>
+         }
+         @if (store.stage().addition; as addition) {
+         <p class="small">
+            Add matching dimensions:
+            first vector + second vector = sum.<br>
+            Values are rounded; focus or hover over a value for its exact value.
+         </p>
+         @for (r of rows(); track r.name; let i = $index) {
+         <app-tensor-row [name]="(i === 1 ? '+ ' : i === 2 ? '= ' : '') + addition[i] + ' (' + r.name + ')'"
+            [values]="r.values" [labels]="r.labels" [isOutput]="store.stage().outputs.includes(r.name)" />
+         }
+         } @else {
+         @for (r of rows(); track r.name) {
+         <app-tensor-row [name]="r.name" [values]="r.values" [labels]="r.labels" [isOutput]="store.stage().outputs.includes(r.name)"
+            [attr.data-projection-source]="projectionLink(r.name) ? r.name : null" [jump]="projectionLink(r.name)"
+            [info]="r.name === 'block0.attn.out' ? 'This vector is passed to the Residual 1 step as input.' : ''"
+            [selectable]="selectable(r.name)" [selected]="selectedIn(r.name)" (picked)="toggle(r.name, $event)" />
+         @if (projectionLink(r.name)) {
+         <p class="small text-body-secondary">Select a value {{ jumpHint(r.name) }}</p>
+         }
+         @if (selectable(r.name) && selectedIn(r.name) === null) {
+         <p class="small text-body-secondary">Select a {{ r.name }} value to see how it was calculated.</p>
+         }
+         }
+         }
+         }
+         </div>
+         @if (selection(); as selected) {
+         <section class="calculation-panel" role="region" aria-labelledby="calculation-title">
+            <div class="d-flex align-items-start justify-content-between gap-2 mb-3">
+               <h3 id="calculation-title" class="h6 mb-0">Calculation: <span class="text-accent">{{ selectionLabel() }}</span></h3>
+               <button type="button" class="btn btn-sm btn-outline-secondary flex-shrink-0" (click)="closePanels()">Close</button>
+            </div>
+            <div class="calculation-content">
+            @defer (on immediate) {
+               @if (layerNorm(selected.row); as norm) {
+                  <app-layer-norm-panel [output]="norm" [dimension]="selected.index" />
+               }
+               @switch (selected.row) {
+                  @case ('embedding_sum') { <app-embedding-panel [dimension]="selected.index" /> }
+                  @case ('block0.ffn.pre') { <app-ffn-pre-panel [neuron]="selected.index" /> }
+                  @case ('block0.ffn.act') { <app-ffn-act-panel [neuron]="selected.index" /> }
+                  @case ('block0.ffn.out') { <app-ffn-out-panel [dimension]="selected.index" /> }
+                  @case ('logits') { <app-logit-panel [token]="selected.index" /> }
+                  @case ('probabilities') { <app-softmax-panel [token]="selected.index" /> }
+               }
+            } @placeholder { <p role="status">Loading calculation...</p> }
+            </div>
+         </section>
+         }
+         </div>
+      } @else {
+      <p class="text-body-secondary">Enter some text to see the stages.</p>
+      }
+   </div>
+</section>

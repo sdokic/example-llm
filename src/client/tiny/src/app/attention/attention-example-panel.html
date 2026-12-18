@@ -1,0 +1,233 @@
+<div class="card card-body mt-3" data-testid="attn-example" role="region" aria-labelledby="attn-example-title">
+   @if (example(); as e) {
+   <h3 id="attn-example-title" class="h6">Worked example: reading position [ <span class="text-accent">{{ rowLabel()
+         }}</span> ]</h3>
+   @if (origin() && atAttention()) {
+   <div><button type="button" class="btn btn-sm btn-outline-secondary mb-2" (click)="backToStage()">Back to the stage
+         row</button></div>
+   }
+   <p class="small mb-1">
+      Shown values are rounded to 3 decimals, so adding them by hand can differ in the last digit.
+   </p>
+   <div class="form-check small mb-3">
+      <input class="form-check-input" type="checkbox" id="attn-example-precision" [checked]="fullPrecision()"
+         (change)="fullPrecision.set(!fullPrecision())" />
+      <label class="form-check-label" for="attn-example-precision">Show full precision</label>
+   </div>
+
+   <h4 class="h4 fw-bold mt-4 text-accent">3. Attention Softmax</h4>
+   <app-math class="fs-4" [formula]="softmaxFormula()" [display]="true" />
+   <p class="small">
+      Softmax works on each row of each head separately. M is 0 for allowed positions and −∞ for later ones, so a later
+      position adds 0 to the sum and gets weight 0. The row's largest score is subtracted before exp: the weights are
+      the same and the numbers stay small.
+   </p>
+   <div class="row row-cols-1 row-cols-lg-2 g-3 mb-3">
+      @for (h of e.heads; track h.head) {
+      <div class="col" data-testid="example-softmax">
+         <h5 class="fw-bold"><span class="text-secondary-accent">Head {{ h.head }}</span></h5>
+         <div class="table-responsive">
+            <table class="table table-sm tabular small mb-1">
+               <thead>
+                  <tr class="text-size-110">
+                     <th scope="col">Attends to</th>
+                     <th scope="col" class="text-end text-highlight">Masked score</th>
+                     <th scope="col" class="text-end text-highlight">e<sup class="text-body">(score − {{ f(h.max) }})</sup>
+                     </th>
+                     <th scope="col" class="text-end text-highlight">Weight</th>
+                  </tr>
+               </thead>
+               <tbody>
+                  @for (p of h.positions; track p.position) {
+                  <tr [class.text-body-tertiary]="p.masked"
+                     [class.table-active]="isOrigin('weight', h.head, p.position)">
+                     <th scope="row">{{ labels()[p.position] }}</th>
+                     <td class="text-end" [attr.title]="p.score">{{ p.score === null ? '−∞' : f(p.score) }}</td>
+                     <td class="text-end" [attr.title]="p.exp">{{ f(p.exp) }}</td>
+                     <td class="text-end fw-bold" tabindex="-1" [attr.data-softmax-weight]="h.head + '-' + p.position"
+                        [attr.title]="p.weight">{{ f(p.weight) }}</td>
+                  </tr>
+                  }
+               </tbody>
+               <tfoot>
+                  <tr>
+                     <th scope="row" colspan="2" class="text-warning-emphasis">Sum</th>
+                     <td class="text-end text-warning-emphasis" data-testid="example-exp-sum" [attr.title]="h.expSum">{{ f(h.expSum) }}</td>
+                     <td class="text-end text-warning-emphasis" data-testid="example-weights-sum">{{ f(weightSum(h.positions)) }}</td>
+                  </tr>
+               </tfoot>
+            </table>
+         </div>
+         <p class="small tabular mb-0">Sum of e<sup>x</sup> = {{ f(h.expSum) }}. Each weight = its e<sup>x</sup> / {{ f(h.expSum) }}.</p>
+         @if (!h.weightsMatch) {
+         <p class="small text-danger mb-0" role="alert">
+            Warning: this softmax differs from the model's weights by more than {{ tolerance }}.
+         </p>
+         }
+      </div>
+      }
+   </div>
+
+   <h4 class="h4 fw-bold mt-4 text-accent">4. Head output</h4>
+   <app-math [formula]="headFormula" [display]="true" />
+   <p class="small">Each weight multiplies the value vector of the position looked at. The results are added.</p>
+   <div class="row row-cols-1 g-3 mb-3">
+      @for (h of e.heads; track h.head) {
+      <div class="col" data-testid="example-head">
+         <h5 class="fw-bold">
+            <span class="text-secondary-accent">Head {{ h.head }}</span>
+            @if (h.switchedOff) {
+            <span class="badge text-bg-warning ms-1">switched off: output is zero</span>
+            }
+         </h5>
+         <div class="table-responsive">
+            <table class="table table-sm tabular small mb-1">
+               <thead>
+                  <tr class="text-size-110">
+                     <th scope="col">Attends to</th>
+                     <th scope="col" class="text-highlight"><app-math [formula]="termLabel()" /></th>
+                     <th scope="col" class="text-highlight"><app-math [formula]="resultLabel()" /></th>
+                  </tr>
+               </thead>
+               <tbody>
+                  @for (t of h.terms; track t.position) {
+                  <tr>
+                     <th scope="row">{{ labels()[t.position] }}</th>
+                     <td class="text-nowrap">{{ f(t.weight) }} × {{ list(t.value) }}</td>
+                     <td class="text-nowrap">{{ list(t.product) }}</td>
+                  </tr>
+                  }
+                  <tr class="table-active">
+                     <th scope="row" colspan="2">
+                        <app-math [formula]="headLabel(h.head)" /> (block0.attn.head{{ h.head }}.output)
+                     </th>
+                     <td class="text-nowrap fw-bold" data-testid="example-head-output">[@for (v of h.output; track
+                        $index) {<span tabindex="-1" class="rounded px-1"
+                           [attr.data-head-output]="h.head + '-' + $index"
+                           [class.border]="isOrigin('out', h.head, $index)"
+                           [class.border-primary]="isOrigin('out', h.head, $index)">{{ f(v) }}</span>{{ $last ? '' : ',
+                        ' }}}]</td>
+                  </tr>
+               </tbody>
+            </table>
+         </div>
+         @if (!h.outputMatches) {
+         <p class="small text-danger mb-0" role="alert">
+            Warning: the sum differs from the model's head output by more than {{ tolerance }}.
+         </p>
+         }
+      </div>
+      }
+   </div>
+
+   <h4 class="h4 fw-bold mt-4 text-accent">5. Concatenate heads and output projection</h4>
+   <p class="small mb-2">The head outputs are placed side by side.</p>
+   <app-math [formula]="concatLabel()" [display]="true" />
+   <div class="border rounded-3 p-3 mb-2 text-center small tabular">
+      <div class="concat-heads">
+         @for (h of e.heads; track h.head) {
+         <div class="rounded-3 p-2 head-tint-{{ h.head % 2 }}">
+            <div class="head-name fs-6 fw-bold mb-1">Head {{ h.head }}: <app-math [formula]="headLabel(h.head)" /></div>
+            <div class="value-cells value-cells-head">
+               @for (v of h.output; track $index) {
+               <span [attr.title]="v">{{ f(v) }}</span>
+               }
+            </div>
+         </div>
+         }
+      </div>
+      <div class="fs-4" aria-hidden="true">↓</div>
+      <div class="mb-1">Concatenated vector for {{ rowLabel() }} (<code>block0.attn.concat</code>)</div>
+      <div class="value-cells" data-testid="example-concat">
+         @for (v of e.concat; track $index) {
+         <span class="rounded py-1 head-tint-{{ headOf($index) % 2 }}" tabindex="0"
+            [class.border]="origin()?.tensor === 'block0.attn.concat' && origin()?.dimension === $index"
+            [class.border-primary]="origin()?.tensor === 'block0.attn.concat' && origin()?.dimension === $index"
+            [attr.data-projection-input]="$index" [attr.aria-label]="'H[ ' + $index + ' ], projection input = ' + v"
+            [attr.title]="v">{{ f(v) }}</span>
+         }
+      </div>
+      <div class="fs-4"><span aria-hidden="true">↓ </span><app-math [formula]="arrowLabel()" /></div>
+      <div class="mb-1">Projected attention output (<code>block0.attn.out</code>)</div>
+      <div class="value-cells" role="group" aria-label="block0.attn.out dimensions">
+         @for (c of e.columns; track $index) {
+         <button type="button" class="btn btn-sm tabular px-1" [class.btn-secondary]="dim() === $index"
+            [attr.data-projection-output]="$index" [class.btn-outline-secondary]="dim() !== $index"
+            [class.text-decoration-underline]="dim() === $index" [attr.aria-pressed]="dim() === $index"
+            [attr.aria-label]="'out[ ' + $index + ' ] = ' + f(c.traced)"
+            [attr.title]="'out[ ' + $index + ' ] = ' + c.traced" (click)="choose($index)">
+            {{ f(c.traced) }}
+         </button>
+         }
+      </div>
+   </div>
+   @if (!e.concatMatches) {
+   <p class="small text-danger" role="alert">
+      Warning: the joined head outputs differ from the model's concatenation by more than {{ tolerance }}.
+   </p>
+   }
+
+   <app-math [formula]="projectionFormula" [display]="true" />
+   @if (!allColumnsMatch()) {
+   <p class="small text-danger" role="alert">
+      Warning: at least one recalculated output differs from the model's by more than {{ tolerance }}.
+   </p>
+   }
+   <div class="row g-3">
+      <div class="col-12 col-lg-auto">
+         @if (column(); as c) {
+         <div class="table-responsive">
+            <table class="table table-sm tabular small table-wide mb-1" data-testid="example-terms">
+               <caption>Terms of out [ <span class="text-accent">{{ dim() }}</span> ]</caption>
+               <thead>
+                  <tr class="text-size-110">
+                     <th scope="col">i</th>
+                     <th scope="col" class="text-end"><app-math formula="\vec{H}[ i ]" /></th>
+                     <th scope="col" class="text-end">Wo[ i ][ <span class="text-accent">{{ dim() }}</span> ]</th>
+                     <th scope="col" class="text-end">Product</th>
+                  </tr>
+               </thead>
+               <tbody>
+                  @for (t of c.terms; track $index) {
+                  <tr
+                     [class.table-active]="origin()?.tensor === 'block0.attn.concat' && origin()?.dimension === $index">
+                     <th scope="row">{{ $index }}</th>
+                     <td class="text-end" [attr.title]="t.h">{{ f(t.h) }}</td>
+                     <td class="text-end" [attr.title]="t.w">{{ f(t.w) }}</td>
+                     <td class="text-end" [attr.title]="t.product">{{ f(t.product) }}</td>
+                  </tr>
+                  }
+               </tbody>
+               <tfoot>
+                  <tr class="table-active fw-bold">
+                     <th scope="row" colspan="3" class="text-warning-emphasis">Sum</th>
+                     <td class="text-end text-warning-emphasis" data-testid="example-total" [attr.title]="c.sum">{{
+                        f(c.sum) }}</td>
+                  </tr>
+               </tfoot>
+            </table>
+         </div>
+         }
+      </div>
+      <div class="col-12 col-lg ps-lg-5">
+         <p class="small mb-1 mt-2">
+            The vector H is multiplied by <code>block0.attn.wo</code> (Wo, {{ e.concat.length }} × {{ e.concat.length
+            }}, no
+            bias). The
+            result is <code>block0.attn.out</code>. Select a number to see how it was calculated.
+         </p>
+         <p class="small mb-3 mt-2" data-testid="example-wo-source">
+            <strong>Where <span class="font-monospace" style=" font-size: 1.25rem;">Wo</span> comes from:</strong> its
+            {{
+            e.concat.length * e.concat.length }} numbers are learned
+            parameters,
+            not calculated from your text. They are the tensor <code>block0.attn.wo</code> in
+            <code>data/weights.json</code>, which the server loads and sends to this page.
+         </p>
+      </div>
+   </div>
+   } @else {
+   <h3 id="attn-example-title" class="h6">Worked example</h3>
+   <p class="small mb-0">The worked example is unavailable: the trace or the weights lack a needed value.</p>
+   }
+</div>

@@ -1,0 +1,31 @@
+{
+   // chat.agent.sandbox.enabledapplies only to Copilot agent.
+   // Other agents are not affected by this setting.
+   "chat.agent.sandbox.enabled": "off",
+   "editor.formatOnSave": true,
+   "files.trimTrailingWhitespace": true,
+   "files.insertFinalNewline": true,
+   "files.exclude": {
+      "**/bin": true,
+      "**/obj": true
+   },
+   "search.exclude": {
+      "**/node_modules": true,
+      "**/bin": true,
+      "**/obj": true,
+      "**/logs": true
+   },
+   "[csharp]": {
+      "editor.defaultFormatter": "ms-dotnettools.csharp"
+   },
+   "[typescript]": {
+      "editor.defaultFormatter": "vscode.typescript-language-features"
+   },
+   "[html]": {
+      "editor.defaultFormatter": "vscode.html-language-features"
+   },
+   "workbench.editorAssociations": {
+      "*.md": "vscode.markdown.preview.editor"
+   },
+   "dotnet.defaultSolution": "src/llm/Llm.sln"
+}

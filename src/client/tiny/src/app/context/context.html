@@ -1,0 +1,14 @@
+<app-text-input />
+@if (store.forward(); as fwd) {
+<div class="token-row d-flex gap-1 pb-1" data-tour="tokens" role="group" aria-label="Positions">
+   @for (t of fwd.tokenTexts; track $index) {
+   <button type="button" class="btn btn-sm token flex-shrink-0" [class.btn-primary]="store.position() === $index"
+      [class.btn-outline-secondary]="store.position() !== $index" [attr.aria-pressed]="store.position() === $index"
+      [attr.aria-label]="'Position ' + $index + ', token ID ' + fwd.tokens[$index] + ', character ' + (t === ' ' ? 'space' : label(t))"
+      (click)="store.selectPosition($index)">
+      <span class="token-char">{{ label(t) }}</span><small class="token-pos">Pos {{ $index }}</small><small
+         class="token-id">ID {{ fwd.tokens[$index] }}</small>
+   </button>
+   }
+</div>
+}

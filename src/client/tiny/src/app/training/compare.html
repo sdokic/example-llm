@@ -1,0 +1,131 @@
+<section aria-labelledby="cmp-title" data-testid="compare">
+  <h3 id="cmp-title" class="h6">Compare two weight sets</h3>
+  <p class="visually-hidden" aria-live="polite" data-testid="compare-announce">{{ announcement() }}</p>
+
+  @if (available().length > 0) {
+    <div class="row g-2 align-items-end mb-2">
+      <div class="col-12 col-md-6">
+        <label for="cmp-pair" class="form-label small mb-0">Compare</label>
+        <select id="cmp-pair" class="form-select form-select-sm" (change)="setPair($any($event.target).value)">
+          @for (o of available(); track o.id) {
+            <option [value]="o.id" [selected]="o.id === pair()">{{ o.label }}</option>
+          }
+        </select>
+      </div>
+      <div class="col-12 col-md-6">
+        <label for="cmp-scale" class="form-label small mb-0">Color scale</label>
+        <select id="cmp-scale" class="form-select form-select-sm" (change)="setScale($any($event.target).value)">
+          <option value="overall" [selected]="scaleRule() === 'overall'">Overall: one scale for all tensors</option>
+          <option value="tensor" [selected]="scaleRule() === 'tensor'">Per tensor: each tensor on its own scale</option>
+        </select>
+      </div>
+    </div>
+    @if (option(); as o) {
+      <p class="small text-body-secondary" data-testid="compare-note">{{ o.note }}</p>
+    }
+  }
+  @for (reason of unavailable(); track reason) {
+    <p class="small text-body-secondary mb-1" data-testid="compare-unavailable">{{ reason }}</p>
+  }
+
+  @if (error(); as message) {
+    <div class="alert alert-warning py-2" role="alert" data-testid="compare-error">
+      These two states cannot be compared, so nothing is shown. {{ message }}
+    </div>
+  }
+
+  @if (incomplete()) {
+    <p class="small text-danger" data-testid="compare-incomplete">
+      The run failed, so this comparison is incomplete: it uses the last snapshot received.
+    </p>
+  }
+
+  @if (diff(); as d) {
+    <p class="small mb-1" data-testid="compare-live">
+      @if (live()) {
+        Updates with each new snapshot (latest: step {{ snapshotStep() }}).
+      } @else {
+        Latest snapshot: step {{ snapshotStep() }}.
+      }
+    </p>
+    <div class="d-flex flex-wrap align-items-center gap-3 small mb-1" data-testid="compare-legend">
+      <span>Blue: negative change</span>
+      <span>Empty: no change</span>
+      <span>Orange: positive change</span>
+      <span class="tabular" data-testid="compare-max">Largest absolute change: {{ exact(d.max) }}</span>
+    </div>
+    <p class="small text-body-secondary" data-testid="compare-scale">{{ scaleText() }}</p>
+    @if (d.max === 0) {
+      <p class="small" data-testid="compare-empty">No parameter differs between these two states yet, so every cell is empty.</p>
+    }
+
+    <app-param-canvas [values]="d.values" [tensors]="latest()!.tensors" [selectable]="false" mode="change"
+      [reference]="earlier()!.values" [scale]="canvasScale()" />
+
+    <div class="table-responsive mt-2">
+      <table class="table table-sm tabular" data-testid="compare-summary">
+        <caption class="small text-body-secondary">
+          Change per tensor (absolute values), @if (sort() === 'size') { largest change first } @else { in model order }
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Tensor</th>
+            <th scope="col" class="text-end">Parameters</th>
+            <th scope="col" class="text-end">Mean absolute change</th>
+            <th scope="col" class="text-end" [attr.aria-sort]="sort() === 'size' ? 'descending' : 'none'">
+              <button type="button" class="btn btn-link btn-sm p-0" (click)="toggleSort()" data-testid="compare-sort">
+                Largest absolute change
+              </button>
+            </th>
+            <th scope="col">Where</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (r of summary(); track r.name) {
+            <tr>
+              <th scope="row">{{ r.name }}</th>
+              <td class="text-end">{{ r.count }}</td>
+              <td class="text-end">{{ exact(r.mean) }}</td>
+              <td class="text-end">{{ exact(r.largest) }}</td>
+              <td>{{ where(r) }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <p class="small text-body-secondary">The button in the "Largest absolute change" heading switches between largest first and model order.</p>
+
+    <details class="mt-2">
+      <summary>Largest individual changes (full precision)</summary>
+      @if (top().length > 0) {
+        <div class="table-responsive">
+          <table class="table table-sm tabular" data-testid="compare-top">
+            <caption class="visually-hidden">The ten parameters that changed most, with earlier value, later value and signed change</caption>
+            <thead>
+              <tr>
+                <th scope="col">Tensor</th>
+                <th scope="col" class="text-end">Index</th>
+                <th scope="col" class="text-end">Earlier</th>
+                <th scope="col" class="text-end">Later</th>
+                <th scope="col" class="text-end">Change</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (p of top(); track p.tensor + ':' + p.index) {
+                <tr>
+                  <th scope="row">{{ p.tensor }}</th>
+                  <td class="text-end">{{ p.index }}</td>
+                  <td class="text-end">{{ p.earlier }}</td>
+                  <td class="text-end">{{ p.later }}</td>
+                  <td class="text-end">{{ p.change }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <p class="small mb-0">No parameter changed.</p>
+      }
+    </details>
+  }
+</section>

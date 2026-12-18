@@ -1,0 +1,179 @@
+<section aria-labelledby="train-title">
+  <h2 id="train-title" class="h5">Training</h2>
+  <p class="small text-body-secondary">
+    Trains a <strong>new model from random weights</strong>, in memory on the server. The model used by the other
+    sections and the file <code>data/weights.json</code> are not changed. The default settings reproduce the
+    trained model; the run takes a few tens of seconds.
+  </p>
+
+  @if (store.presets().length > 0) {
+    <div class="mb-2" role="group" aria-label="Training presets">
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        @for (p of store.presets(); track p.id) {
+          <button type="button" class="btn btn-outline-secondary btn-sm" [disabled]="store.running()"
+            [attr.aria-pressed]="store.presetName() === p.name" [class.active]="store.presetName() === p.name"
+            [attr.aria-describedby]="'t-preset-' + p.id" (click)="store.applyPreset(p.id)">
+            {{ p.name }}
+          </button>
+        }
+        <button type="button" class="btn btn-link btn-sm" [disabled]="store.running()" (click)="store.restoreDefaults()">
+          Restore defaults
+        </button>
+        <span class="small" data-testid="preset-name">Preset: <strong>{{ store.presetName() }}</strong></span>
+      </div>
+      <ul class="small text-body-secondary list-unstyled mb-0 mt-1">
+        @for (p of store.presets(); track p.id) {
+          <li [id]="'t-preset-' + p.id"><strong>{{ p.name }}:</strong> {{ p.description }}</li>
+        }
+      </ul>
+      <p class="small text-body-secondary mb-0 mt-1">
+        A preset only fills in the settings. It does not start a run, and you can change any value afterwards.
+      </p>
+    </div>
+  }
+
+  <form class="row g-2 mb-2" novalidate (submit)="$event.preventDefault(); start()">
+    <div class="col-6 col-sm-3 position-relative">
+      <div class="d-flex align-items-center gap-2">
+        <label for="t-seed" class="form-label small mb-0">Seed</label>
+        <app-info-tip label="Seed">The starting point for all randomness in the run: the initial random weights and which training text is picked at each step. The same seed with the same settings repeats the same run. Any whole number is accepted.</app-info-tip>
+      </div>
+      <input id="t-seed" type="number" class="form-control form-control-sm" step="1" name="seed"
+        [class.is-invalid]="store.messages().seed" [attr.aria-invalid]="store.messages().seed ? 'true' : null"
+        aria-describedby="t-seed-hint t-seed-error" [disabled]="store.running()"
+        [ngModel]="store.seed()" (ngModelChange)="store.seed.set($event)" (blur)="store.touch('seed')" />
+      <div id="t-seed-hint" class="form-text">The same seed and settings repeat the same run.</div>
+      <div id="t-seed-error" class="invalid-feedback d-block" data-testid="error-seed">{{ store.messages().seed }}</div>
+    </div>
+    <div class="col-6 col-sm-3 position-relative">
+      <div class="d-flex align-items-center gap-2">
+        <label for="t-steps" class="form-label small mb-0">Steps</label>
+        <app-info-tip label="Steps">How many updates the model gets. Each step shows a small batch of sentences and nudges every weight a little. Allowed: 1 to {{ store.limits()?.steps?.max }}. More steps take longer.</app-info-tip>
+      </div>
+      <input id="t-steps" type="number" class="form-control form-control-sm" step="1" name="steps"
+        [attr.min]="store.limits()?.steps?.min" [attr.max]="store.limits()?.steps?.max"
+        [class.is-invalid]="store.messages().steps" [attr.aria-invalid]="store.messages().steps ? 'true' : null"
+        aria-describedby="t-steps-hint t-steps-error" [disabled]="store.running()"
+        [ngModel]="store.steps()" (ngModelChange)="store.steps.set($event)" (blur)="store.touch('steps')" />
+      <div id="t-steps-hint" class="form-text">Number of updates, 1 to {{ store.limits()?.steps?.max }}. More steps take longer.</div>
+      <div id="t-steps-error" class="invalid-feedback d-block" data-testid="error-steps">{{ store.messages().steps }}</div>
+    </div>
+    <div class="col-6 col-sm-3 position-relative">
+      <div class="d-flex align-items-center gap-2">
+        <label for="t-learningRate" class="form-label small mb-0">Learning rate</label>
+        <app-info-tip label="Learning rate" align="end">How far each update moves the weights. Allowed: above 0, at most {{ store.limits()?.learningRate?.max }}. Too large can make training unstable, too small can be slow. No value guarantees a good model.</app-info-tip>
+      </div>
+      <input id="t-learningRate" type="number" class="form-control form-control-sm" step="any" name="learningRate"
+        [attr.max]="store.limits()?.learningRate?.max"
+        [class.is-invalid]="store.messages().learningRate" [attr.aria-invalid]="store.messages().learningRate ? 'true' : null"
+        aria-describedby="t-learningRate-hint t-learningRate-error" [disabled]="store.running()"
+        [ngModel]="store.learningRate()" (ngModelChange)="store.learningRate.set($event)" (blur)="store.touch('learningRate')" />
+      <div id="t-learningRate-hint" class="form-text">
+        How big each update is (above 0, at most {{ store.limits()?.learningRate?.max }}). Too large can make training
+        unstable and too small can be slow. No value guarantees a good model.
+      </div>
+      <div id="t-learningRate-error" class="invalid-feedback d-block" data-testid="error-learningRate">{{ store.messages().learningRate }}</div>
+    </div>
+    <div class="col-12">
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <button type="submit" class="btn btn-primary btn-sm" [disabled]="store.running() || store.limits() === null"
+          aria-describedby="t-reason">Start</button>
+        <button type="button" class="btn btn-outline-secondary btn-sm" [disabled]="!store.running()" (click)="store.stop()">Stop</button>
+        <button type="button" class="btn btn-outline-secondary btn-sm" [disabled]="store.running() || (!store.hasData() && store.status() === 'idle')" (click)="store.reset()">Reset</button>
+        <span id="t-reason" class="small text-danger" data-testid="reason">{{ store.reason() }}</span>
+      </div>
+    </div>
+  </form>
+
+  @if (store.summary().length > 0) {
+    <div class="alert alert-danger py-2" role="alert" data-testid="summary">
+      <ul class="mb-0 ps-3">
+        @for (m of store.summary(); track m) {
+          <li>{{ m }}</li>
+        }
+      </ul>
+    </div>
+  }
+
+  <p class="visually-hidden" aria-live="polite" data-testid="announcement">{{ store.announcement() }}</p>
+
+  @if (store.error(); as message) {
+    <div class="alert alert-danger py-2" role="alert" data-testid="train-error">{{ message }}</div>
+  }
+
+  @if (store.status() !== 'idle') {
+    <div class="mb-3" data-testid="train-status">
+      <p class="mb-1">
+        @if (accepted()) {
+          <span class="tabular" data-testid="train-elapsed">Training time {{ elapsedText() }}</span>
+        }
+        @if (statusText()) {
+          <strong class="ms-2" data-testid="train-state" [attr.data-phase]="store.status()">{{ statusText() }}</strong>
+        }
+      </p>
+      <div class="progress mb-2" role="progressbar" aria-label="Training progress" [attr.aria-valuenow]="percent()" aria-valuemin="0" aria-valuemax="100">
+        <div class="progress-bar" [style.width.%]="percent()"></div>
+      </div>
+    </div>
+  }
+
+  @defer (on immediate) {
+    <app-training-summary />
+  } @placeholder {
+    <p role="status">Loading training summary...</p>
+  }
+  @if (store.uniformLoss() !== null) {
+    <p class="small text-body-secondary mb-3">Uniform guess loss: <span class="tabular">{{ format(store.uniformLoss()!) }}</span> (reference).</p>
+  }
+
+  <div class="row g-4">
+    <div class="col-12 col-lg-6">
+      <h3 class="h6">Loss curve</h3>
+      <app-loss-chart [points]="store.points()" [reference]="store.uniformLoss()" [totalSteps]="store.totalSteps()" />
+    </div>
+    <div class="col-12 col-lg-6">
+      <h3 class="h6">Generated text</h3>
+      <app-sample-list [samples]="store.samples()" />
+    </div>
+    <div class="col-12">
+      <h3 class="h6">Parameter map of the model being trained (training copy)</h3>
+      @if (store.flat(); as flat) {
+        <p class="small text-body-secondary" data-testid="snapshot-note">
+          Not the model of the other sections. Weights as of the snapshot at step {{ store.snapshotStep() }}@if (store.step() !== store.snapshotStep()) { (latest loss report: step {{ store.step() }})}.
+          Snapshots are taken less often than loss reports, and the server may skip intermediate updates when the connection falls behind, so not every optimizer step is shown.
+        </p>
+        <app-param-canvas [values]="flat.values" [tensors]="flat.tensors" [selectable]="false" />
+        <details class="mt-2">
+          <summary>Table view: counts per tensor</summary>
+          <div class="table-responsive">
+            <table class="table table-sm tabular">
+              <caption class="visually-hidden">Parameter counts per tensor of the training copy</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Tensor</th>
+                  <th scope="col">Shape</th>
+                  <th scope="col" class="text-end">Parameters</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (t of store.tensors(); track t.name) {
+                  <tr>
+                    <th scope="row">{{ t.name }}</th>
+                    <td>{{ t.shape.join(' x ') }}</td>
+                    <td class="text-end">{{ t.values.length }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </details>
+      } @else {
+        <p class="small text-body-secondary mb-0">Start a run to see the weights of the new model.</p>
+      }
+    </div>
+    <div class="col-12">
+      <app-training-compare [baseline]="store.baselineFlat()" [latest]="store.flat()" [loaded]="loadedFlat()"
+        [snapshotStep]="store.snapshotStep()" [status]="store.status()" [failed]="store.error() !== null" />
+    </div>
+  </div>
+</section>

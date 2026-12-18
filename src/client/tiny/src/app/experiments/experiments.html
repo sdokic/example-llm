@@ -1,0 +1,185 @@
+<section aria-labelledby="exp-title" [attr.aria-busy]="store.experimentUpdating()">
+  <h2 id="exp-title" class="h5">
+    Experiments
+    @if (store.experimentUpdating()) {
+      <span class="badge text-bg-warning ms-2 align-middle">Updating...</span>
+    }
+  </h2>
+  <p class="small text-body-secondary">
+    Change the model a little and see what happens to the next-token probabilities. Experiments run on a temporary
+    copy: the loaded model, the weights and the views above are not changed. The weights are trained on a small toy
+    grammar, so the changes only mean something for text like it.
+  </p>
+
+  @if (store.model(); as model) {
+    <div class="row g-3">
+      <div class="col-12 col-lg-6">
+        <fieldset class="mb-3">
+          <legend class="h6">Attention heads</legend>
+          @if (atLimit()) {
+            <p id="exp-limit" class="small text-body-secondary mb-1">{{ limitProblem() }}</p>
+          }
+          @for (h of heads(); track h) {
+            <div class="form-check form-switch">
+              <input
+                type="checkbox"
+                class="form-check-input"
+                role="switch"
+                [id]="'exp-head-' + h"
+                [checked]="isAblated(h)"
+                [disabled]="headLocked(h)"
+                [attr.aria-describedby]="headLocked(h) ? 'exp-limit' : null"
+                (change)="toggleHead(h)"
+              />
+              <label class="form-check-label" [for]="'exp-head-' + h">Switch off head {{ h }}</label>
+            </div>
+          }
+        </fieldset>
+
+        <fieldset class="mb-3">
+          <legend class="h6">Change one weight</legend>
+          <p class="small text-body-secondary mb-2">
+            Pick a tensor and an index, or open Advanced: parameter map below and click a cell.
+            @if (tensor() === 'tok_emb') {
+              <strong>tok_emb is used twice:</strong> as the input table and as the output table, so a change affects both.
+            }
+          </p>
+          @if (store.editTarget(); as target) {
+            <p class="small mb-2" aria-live="polite" data-testid="picked">
+              Picked from the parameter map: <strong>{{ target.tensor }}[ {{ target.index }} ]</strong>
+            </p>
+          }
+          <div class="row g-2">
+            <div class="col-12 position-relative">
+              <div class="d-flex align-items-center gap-2">
+                <label for="exp-tensor" class="form-label small mb-0">Tensor</label>
+                <app-info-tip label="Tensor">The named group of weights to change. The shape in brackets is rows x columns. Pick one here, or click a cell in the parameter map below.</app-info-tip>
+              </div>
+              <select id="exp-tensor" class="form-select form-select-sm" [value]="tensor()" (change)="selectTensor($event)">
+                <option value="">Choose...</option>
+                @for (p of model.parameters; track p.name) {
+                  <option [value]="p.name" [selected]="p.name === tensor()">{{ p.name }} ({{ p.shape.join(' x ') }})</option>
+                }
+              </select>
+            </div>
+            <div class="col-6 position-relative">
+              <div class="d-flex align-items-center gap-2">
+                <label for="exp-index" class="form-label small mb-0">Index (flat, row by row)</label>
+                <app-info-tip label="Index">Which weight inside the tensor to change. Count row by row, starting at 0. @if (selectedInfo(); as info) {Allowed: 0 to {{ info.count - 1 }}.} @else {Pick a tensor to see the allowed range.}</app-info-tip>
+              </div>
+              <input id="exp-index" type="number" class="form-control form-control-sm" step="1" min="0"
+                aria-describedby="exp-weight-problem"
+                [value]="index() ?? ''" (input)="setIndex($event)" />
+            </div>
+            <div class="col-6 position-relative">
+              <div class="d-flex align-items-center gap-2">
+                <label for="exp-value" class="form-label small mb-0">New value</label>
+                <app-info-tip label="New value">The value the chosen weight is set to for this experiment. Any finite number is accepted, with no fixed limit. The current value is shown below once a tensor and index are chosen.</app-info-tip>
+              </div>
+              <input id="exp-value" type="number" class="form-control form-control-sm" step="any"
+                aria-describedby="exp-weight-problem"
+                [value]="value() ?? ''" (input)="setValue($event)" />
+            </div>
+          </div>
+          <p class="small mb-1 mt-1 tabular" aria-live="polite">
+            @if (currentValue() !== null) {
+              Current value: {{ format(currentValue()!) }}
+            } @else {
+              &nbsp;
+            }
+          </p>
+          <button type="button" class="btn btn-sm btn-primary" [disabled]="weightProblem() !== null" aria-describedby="exp-weight-problem" (click)="addWeight()">
+            Add weight change
+          </button>
+          @if (weightProblem(); as problem) {
+            <span id="exp-weight-problem" class="small text-body-secondary ms-2">{{ problem }}</span>
+          } @else {
+            <span id="exp-weight-problem" class="visually-hidden"></span>
+          }
+        </fieldset>
+
+        <fieldset class="mb-3">
+          <legend class="h6">Replace one character</legend>
+          <div class="row g-2">
+            <div class="col-6 position-relative">
+              <div class="d-flex align-items-center gap-2">
+                <label for="exp-position" class="form-label small mb-0">Position</label>
+                <app-info-tip label="Position">Which character of your text to replace. Count from 0, the first character. Allowed: 0 to {{ store.text().length > 0 ? store.text().length - 1 : 0 }}.</app-info-tip>
+              </div>
+              <input id="exp-position" type="number" class="form-control form-control-sm" step="1" min="0"
+                aria-describedby="exp-swap-problem"
+                [value]="position() ?? ''" (input)="setPosition($event)" />
+            </div>
+            <div class="col-6 position-relative">
+              <div class="d-flex align-items-center gap-2">
+                <label for="exp-char" class="form-label small mb-0">New character</label>
+                <app-info-tip label="New character">The character that replaces the one at the chosen position. Any of the {{ model.vocabulary.length }} vocabulary characters: a to z, space or period.</app-info-tip>
+              </div>
+              <select id="exp-char" class="form-select form-select-sm" [value]="character()" (change)="setCharacter($event)">
+                <option value="">Choose...</option>
+                @for (c of model.vocabulary; track c) {
+                  <option [value]="c" [selected]="c === character()">{{ label(c) }}</option>
+                }
+              </select>
+            </div>
+          </div>
+          <button type="button" class="btn btn-sm btn-primary mt-2" [disabled]="swapProblem() !== null" aria-describedby="exp-swap-problem" (click)="addSwap()">
+            Add replacement
+          </button>
+          @if (swapProblem(); as problem) {
+            <span id="exp-swap-problem" class="small text-body-secondary ms-2">{{ problem }}</span>
+          } @else {
+            <span id="exp-swap-problem" class="visually-hidden"></span>
+          }
+        </fieldset>
+      </div>
+
+      <div class="col-12 col-lg-6">
+        <h3 class="h6">Active changes</h3>
+        @if (store.modifications().length === 0) {
+          <p class="small text-body-secondary">None yet. Add a change to see a comparison.</p>
+        } @else {
+          <ul class="list-group mb-2">
+            @for (m of store.modifications(); track key(m); let i = $index) {
+              <li class="list-group-item d-flex justify-content-between align-items-center gap-2 py-1">
+                <span class="small">
+                  {{ describe(m) }}
+                  @for (issue of issues(m); track issue) {
+                    <span class="d-block text-danger" data-testid="mod-issue">{{ issue }}</span>
+                  }
+                </span>
+                <button type="button" class="btn btn-sm btn-outline-secondary" [attr.aria-label]="'Remove: ' + describe(m)"
+                  (click)="store.removeModification(i)">
+                  Remove
+                </button>
+              </li>
+            }
+          </ul>
+          <button type="button" class="btn btn-sm btn-outline-danger mb-3" (click)="store.resetModifications()">
+            Reset all
+          </button>
+        }
+
+        @if (store.experimentError(); as message) {
+          <div class="alert alert-danger py-2 d-flex flex-wrap align-items-center gap-2" role="alert">
+            <span>{{ message }}</span>
+            @if (store.experimentRetryable()) {
+              <button type="button" class="btn btn-sm btn-outline-danger" (click)="store.retryExperiment()">Retry</button>
+            }
+          </div>
+        }
+
+        @if (rows(); as r) {
+          <div [class.opacity-50]="store.experimentUpdating()" [attr.data-outdated]="store.experimentUpdating() ? '' : null">
+            <app-probability-compare
+              [baseline]="r.base"
+              [modified]="r.mod"
+              [vocabulary]="model.vocabulary"
+              [position]="store.position()"
+            />
+          </div>
+        }
+      </div>
+    </div>
+  }
+</section>

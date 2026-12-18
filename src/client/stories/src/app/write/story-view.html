@@ -1,0 +1,160 @@
+<section class="card card-body" aria-labelledby="story-heading" data-testid="story">
+  <h2 id="story-heading" class="h5">Story</h2>
+
+  @if (!store.hasResult()) {
+    <p class="text-body-secondary mb-0" data-testid="empty">
+      Choose a prompt and select Write. The story appears here token by token.
+    </p>
+  } @else {
+    @if (store.busy()) {
+      <div
+        class="progress mb-2"
+        role="progressbar"
+        aria-label="Tokens written"
+        [attr.aria-valuenow]="store.tokens()"
+        aria-valuemin="0"
+        [attr.aria-valuemax]="store.totalTokens()"
+      >
+        <div class="progress-bar" [style.width.%]="percent()"></div>
+      </div>
+      <p class="small text-body-secondary mb-2" data-testid="progress-text">
+        @if (store.state() === 'connecting') {
+          Connecting…
+        } @else {
+          Writing: {{ store.tokens() }} of {{ store.totalTokens() }} tokens at most.
+        }
+      </p>
+    }
+
+    <div class="story-scroll" tabindex="0" role="region" aria-label="Story text" aria-live="off">
+      <div class="part part-prompt">
+        <span class="part-label">Your start</span>
+        <span class="part-text" data-testid="prompt-text">@for (s of promptSegments(); track $index) {@if (s.copied) {<mark class="copied">{{ s.text }}</mark>} @else {{{ s.text }}}}</span>
+      </div>
+      <div class="part part-story">
+        <span class="part-label">Model</span>
+        <span class="part-text" data-testid="story-text">@for (s of storySegments(); track $index) {@if (s.copied) {<mark class="copied">{{ s.text }}</mark>} @else {{{ s.text }}}}</span>
+      </div>
+    </div>
+
+    @if (message(); as m) {
+      <p
+        class="mt-2 mb-0"
+        [class.text-danger-emphasis]="store.state() === 'failed'"
+        data-testid="terminal-message"
+        [attr.data-state]="store.state()"
+      >
+        {{ m }}
+      </p>
+    }
+
+    @if (finished() || store.generated() !== '') {
+      <div class="d-flex flex-wrap gap-2 mt-3">
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-testid="copy" (click)="copy()">
+          Copy text
+        </button>
+        <button
+          type="button"
+          class="btn btn-outline-secondary btn-sm"
+          data-testid="use-as-prompt"
+          [disabled]="store.busy()"
+          (click)="store.useResultAsPrompt()"
+        >
+          Use as prompt
+        </button>
+      </div>
+    }
+
+    @if (copyCheck.canCheck() || copyCheck.state() !== 'idle') {
+      <section class="mt-3 pt-3 border-top" aria-labelledby="copy-heading" data-testid="copy-check">
+        <h3 id="copy-heading" class="h6">Check for copying</h3>
+        <div class="form-check mb-2">
+          <input
+            id="copy-include-prompt"
+            class="form-check-input"
+            type="checkbox"
+            [checked]="copyCheck.includePrompt()"
+            (change)="copyCheck.includePrompt.set($any($event.target).checked)"
+          />
+          <label class="form-check-label" for="copy-include-prompt">Include the prompt</label>
+        </div>
+        <button
+          type="button"
+          class="btn btn-outline-primary btn-sm"
+          data-testid="check-copy"
+          [disabled]="!copyCheck.canCheck()"
+          (click)="copyCheck.check()"
+        >
+          Check for copying
+        </button>
+
+        @switch (copyCheck.state()) {
+          @case ('checking') {
+            <p class="small mt-2 mb-0" role="status" data-testid="copy-checking">Searching the training slice…</p>
+          }
+          @case ('failed') {
+            <p class="text-danger-emphasis mt-2 mb-0" role="alert" data-testid="copy-failed">{{ copyCheck.error() }}</p>
+          }
+          @case ('unavailable') {
+            <div class="alert alert-warning mt-2 mb-0" role="alert" data-testid="copy-unavailable">
+              <p class="mb-1">{{ copyCheck.error() }}</p>
+              @for (c of copyCheck.howToFix(); track $index) {
+                <pre class="command mb-1"><code>{{ c }}</code></pre>
+              }
+            </div>
+          }
+        }
+
+        @if (copyCheck.current(); as r) {
+          <div class="mt-2" data-testid="copy-result">
+            <p class="mb-1" data-testid="copy-counts">
+              {{ r.matchingWindows.toLocaleString('en-US') }} of {{ r.windows.toLocaleString('en-US') }} windows found,
+              longest copied passage {{ r.longestPassage.toLocaleString('en-US') }} characters.
+              {{ copiedCount() }} passage{{ copiedCount() === 1 ? '' : 's' }} underlined in the text above.
+            </p>
+            @if (r.longestPassage > 0) {
+              <p class="mb-1">Longest passage: <q class="copy-quote" data-testid="copy-longest">{{ r.longestPassageText }}</q></p>
+            }
+            @if (copyCheck.cutAt(); as cut) {
+              <p class="small mb-1" data-testid="copy-cut">
+                The text is longer than the limit, so only its first {{ cut.toLocaleString('en-US') }} characters were checked.
+              </p>
+            }
+            <p class="small text-body-secondary mb-0">
+              A hit is information, not a failure. A window is {{ r.windowChars }} characters: a window counts as found
+              when those {{ r.windowChars }} characters in a row also occur in the training slice. Short common phrases
+              are found often; a long passage found means the model remembered it.
+            </p>
+          </div>
+        }
+      </section>
+    }
+
+    @if (copyState() === 'copied') {
+      <p class="small mt-2 mb-0" data-testid="copy-ok">Copied to the clipboard.</p>
+    } @else if (copyState() === 'manual') {
+      <div class="mt-2" data-testid="copy-manual">
+        <label for="manual-copy" class="form-label small"
+          >The browser blocked copying. Select the text below and copy it yourself.</label
+        >
+        <textarea id="manual-copy" class="form-control" rows="4" readonly [value]="fullText()"></textarea>
+      </div>
+    }
+
+    @if (store.promptPreview(); as p) {
+      <div class="alert alert-info mt-3 mb-0" role="group" aria-label="Prompt too long" data-testid="preview">
+        <p class="mb-2">
+          The whole text has {{ p.full.toLocaleString('en-US') }} characters, more than the prompt allows. Only the
+          last {{ p.kept.length.toLocaleString('en-US') }} characters fit. This is what the prompt would start with:
+        </p>
+        <pre class="preview-text small mb-2">{{ p.kept }}</pre>
+        <button type="button" class="btn btn-primary btn-sm me-2" data-testid="preview-confirm" (click)="store.confirmPreview()">
+          Use the last part
+        </button>
+        <button type="button" class="btn btn-outline-secondary btn-sm" (click)="store.cancelPreview()">Cancel</button>
+      </div>
+    }
+  }
+
+  <p class="visually-hidden" role="status" aria-live="polite" data-testid="announcement">{{ store.announcement() }}</p>
+</section>

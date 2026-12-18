@@ -1,0 +1,32 @@
+<div class="table-responsive grad-wrap" tabindex="0" [attr.aria-label]="'Gradient table ' + tensor().name">
+  <table class="table table-sm tabular grad-table mb-0">
+    <caption class="small">
+      {{ tensor().name }}, shape {{ tensor().shape.join(' x ') }}. Each value is d(mean loss) / d(value). A + sign means raising the value raises the loss.
+    </caption>
+    <thead>
+      <tr>
+        <th scope="col"><span class="visually-hidden">Row</span></th>
+        @for (c of colIndexes(); track c) {
+          <th scope="col" class="text-end">{{ colName(c) }}</th>
+        }
+      </tr>
+    </thead>
+    <tbody>
+      @for (r of rowIndexes(); track r) {
+        <tr [class.grad-row-on]="highlightRow() === r">
+          <th scope="row">{{ rowName(r) }}</th>
+          @for (c of colIndexes(); track c) {
+            <td
+              class="text-end grad-cell"
+              [class.negative]="value(r, c) < 0"
+              [style.--a]="alpha(r, c)"
+              [attr.title]="label(r, c)"
+            >
+              {{ text(r, c) }}
+            </td>
+          }
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>

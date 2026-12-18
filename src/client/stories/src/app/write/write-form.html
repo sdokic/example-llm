@@ -1,0 +1,147 @@
+<form class="card card-body mb-3" (submit)="submit($event)" novalidate aria-label="Write a story">
+  <div class="mb-2">
+    <label for="prompt" class="form-label fw-semibold">Start of the story</label>
+    <textarea
+      id="prompt"
+      class="form-control"
+      rows="3"
+      [class.is-invalid]="store.errors().prompt"
+      [value]="store.fields().prompt"
+      [disabled]="locked()"
+      [attr.aria-describedby]="'prompt-count' + (store.errors().prompt ? ' prompt-error' : '')"
+      [attr.aria-invalid]="store.errors().prompt ? 'true' : null"
+      (input)="set('prompt', $event)"
+    ></textarea>
+    <div class="d-flex justify-content-between small text-body-secondary mt-1">
+      <span id="prompt-count" data-testid="prompt-count">
+        {{ store.fields().prompt.length.toLocaleString('en-US') }}
+        @if (promptLimit(); as limit) {
+          / {{ limit.toLocaleString('en-US') }}
+        }
+        characters
+      </span>
+    </div>
+    @if (store.errors().prompt; as e) {
+      <div id="prompt-error" class="text-danger-emphasis small" data-testid="error-prompt">{{ e }}</div>
+    }
+  </div>
+
+  <div class="mb-3" role="group" aria-label="Example prompts">
+    <span class="small text-body-secondary me-2">Examples:</span>
+    @for (p of examples; track p) {
+      <button
+        type="button"
+        class="btn btn-outline-secondary btn-sm me-1 mb-1"
+        [disabled]="locked()"
+        (click)="useExample(p)"
+      >
+        {{ p }}
+      </button>
+    }
+  </div>
+
+  <div class="row g-3 mb-3">
+    <div class="col-6 col-md-3">
+      <label for="temperature" class="form-label">Temperature</label>
+      <input
+        id="temperature"
+        class="form-control"
+        type="text"
+        inputmode="decimal"
+        [class.is-invalid]="store.errors().temperature"
+        [value]="store.fields().temperature"
+        [disabled]="locked()"
+        [attr.aria-describedby]="'temperature-hint' + (store.errors().temperature ? ' temperature-error' : '')"
+        [attr.aria-invalid]="store.errors().temperature ? 'true' : null"
+        (input)="set('temperature', $event)"
+      />
+      <div id="temperature-hint" class="form-text">{{ hints()?.temperature }}</div>
+      @if (store.errors().temperature; as e) {
+        <div id="temperature-error" class="text-danger-emphasis small" data-testid="error-temperature">{{ e }}</div>
+      }
+    </div>
+    <div class="col-6 col-md-3">
+      <label for="topK" class="form-label">Top-k</label>
+      <input
+        id="topK"
+        class="form-control"
+        type="text"
+        inputmode="numeric"
+        [class.is-invalid]="store.errors().topK"
+        [value]="store.fields().topK"
+        [disabled]="locked()"
+        [attr.aria-describedby]="'topK-hint' + (store.errors().topK ? ' topK-error' : '')"
+        [attr.aria-invalid]="store.errors().topK ? 'true' : null"
+        (input)="set('topK', $event)"
+      />
+      <div id="topK-hint" class="form-text">
+        @if (topKNoLimit()) {
+          <strong data-testid="top-k-no-limit">no limit</strong>
+        } @else {
+          {{ hints()?.topK }}
+        }
+      </div>
+      @if (store.errors().topK; as e) {
+        <div id="topK-error" class="text-danger-emphasis small" data-testid="error-topK">{{ e }}</div>
+      }
+    </div>
+    <div class="col-6 col-md-3">
+      <label for="seed" class="form-label">Seed</label>
+      <input
+        id="seed"
+        class="form-control"
+        type="text"
+        inputmode="numeric"
+        [class.is-invalid]="store.errors().seed"
+        [value]="store.fields().seed"
+        [disabled]="locked()"
+        [attr.aria-describedby]="'seed-hint' + (store.errors().seed ? ' seed-error' : '')"
+        [attr.aria-invalid]="store.errors().seed ? 'true' : null"
+        (input)="set('seed', $event)"
+      />
+      <div id="seed-hint" class="form-text">Same seed, same story.</div>
+      @if (store.errors().seed; as e) {
+        <div id="seed-error" class="text-danger-emphasis small" data-testid="error-seed">{{ e }}</div>
+      }
+    </div>
+    <div class="col-6 col-md-3">
+      <label for="maxTokens" class="form-label">Max tokens</label>
+      <input
+        id="maxTokens"
+        class="form-control"
+        type="text"
+        inputmode="numeric"
+        [class.is-invalid]="store.errors().maxTokens"
+        [value]="store.fields().maxTokens"
+        [disabled]="locked()"
+        [attr.aria-describedby]="'maxTokens-hint' + (store.errors().maxTokens ? ' maxTokens-error' : '')"
+        [attr.aria-invalid]="store.errors().maxTokens ? 'true' : null"
+        (input)="set('maxTokens', $event)"
+      />
+      <div id="maxTokens-hint" class="form-text">{{ hints()?.maxTokens }}</div>
+      @if (store.errors().maxTokens; as e) {
+        <div id="maxTokens-error" class="text-danger-emphasis small" data-testid="error-maxTokens">{{ e }}</div>
+      }
+    </div>
+  </div>
+
+  @if (store.formMessage(); as m) {
+    <div class="alert alert-danger py-2" role="alert" data-testid="form-message">{{ m }}</div>
+  }
+
+  <div class="d-flex flex-wrap gap-2">
+    <button type="submit" class="btn btn-primary" data-testid="write" [disabled]="!store.canWrite()">Write</button>
+    @if (store.busy()) {
+      <button type="button" class="btn btn-outline-danger" data-testid="stop" (click)="store.stop()">Stop</button>
+    }
+    <button
+      type="button"
+      class="btn btn-outline-secondary"
+      data-testid="reset"
+      [disabled]="locked()"
+      (click)="store.resetToDefaults()"
+    >
+      Reset to defaults
+    </button>
+  </div>
+</form>

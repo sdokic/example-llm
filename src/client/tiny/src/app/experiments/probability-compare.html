@@ -1,0 +1,27 @@
+<p class="small mb-2">
+  After position {{ position() }}: most likely next token is
+  <strong>{{ baselineTop() }}</strong> without changes and <strong>{{ modifiedTop() }}</strong> with them.
+</p>
+<div class="small d-flex flex-wrap gap-3 mb-1" aria-hidden="true">
+  <span><span class="cmp-key cmp-base"></span> Without changes</span>
+  <span><span class="cmp-key cmp-mod"></span> With changes</span>
+</div>
+<ul class="list-unstyled tabular mb-0">
+  @for (r of rows(); track r.token) {
+    <li
+      class="d-flex align-items-center gap-2 prob-row"
+      tabindex="0"
+      [attr.aria-label]="'Token ' + r.label + ': without changes ' + r.baseline + ', with changes ' + r.modified + ', difference ' + signed(r.difference)"
+      [attr.title]="'Without: ' + r.baseline + '\nWith: ' + r.modified"
+    >
+      <span class="prob-label text-center">{{ r.label }}</span>
+      <span class="flex-grow-1">
+        <span class="prob-track d-block mb-1"><span class="prob-bar cmp-base" [style.width.%]="r.baselinePercent"></span></span>
+        <span class="prob-track d-block"><span class="prob-bar cmp-mod" [style.width.%]="r.modifiedPercent"></span></span>
+      </span>
+      <span class="cmp-diff text-end" [class.diff-up]="r.difference > 0" [class.diff-down]="r.difference < 0">
+        {{ signed(r.difference) }}
+      </span>
+    </li>
+  }
+</ul>

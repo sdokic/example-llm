@@ -1,0 +1,97 @@
+<section aria-labelledby="map-title">
+   <h2 id="map-title" class="h5">Parameter map</h2>
+   @if (store.model(); as model) {
+   <p class="text-body-secondary small">
+      {{ model.totalParameters }} parameters in {{ model.parameters.length }} tensors. Each cell is one
+      parameter: <span class="legend neg">negative</span> blue, <span class="legend pos">positive</span> orange.
+      <br><b>Tensors</b> used by the selected pipeline stage are outlined.
+      <br><b>Weights</b> changed in an experiment have a dashed
+      outline.<br>
+      Click a cell, or focus the map and press Enter or Space, to use it in the weight editor.
+   </p>
+   <p class="small mb-2" aria-live="polite" data-testid="map-pick">
+      @if (store.editTarget(); as target) {
+      Selected for the weight editor: <strong>{{ target.tensor }}[ {{ target.index }} ]</strong>.
+      <button type="button" class="btn btn-sm btn-outline-primary ms-1" (click)="editRequest.emit()">
+         Go to weight editor
+      </button>
+      } @else if (dropped(); as message) {
+      {{ message }}
+      } @else {
+      No cell selected yet.
+      }
+   </p>
+   }
+   @if (store.flat(); as flat) {
+   <app-param-canvas [values]="flat.values" [tensors]="flat.tensors" [highlight]="store.highlight()"
+      [modified]="store.modifiedCells()" [selected]="store.editTarget()" [inspect]="store.editTarget()"
+      (cellSelect)="choose($event)" />
+   }
+
+   @if (store.flat(); as flat) {
+   <details class="mt-3" data-testid="values-details" (toggle)="onValuesToggle($event)">
+      <summary>Parameter values: search, look up an index, select</summary>
+      <div class="pt-2">
+         <app-param-values [values]="flat.values" [tensors]="flat.tensors" [selected]="store.editTarget()"
+            (select)="choose($event)" />
+      </div>
+   </details>
+   }
+
+   @if (store.model(); as model) {
+   <details class="mt-3">
+      <summary>Table view: counts and values</summary>
+      <div class="table-responsive">
+         <table class="table table-sm tabular" data-testid="counts">
+            <caption class="visually-hidden">Parameter counts per tensor</caption>
+            <thead>
+               <tr>
+                  <th scope="col">Tensor</th>
+                  <th scope="col">Shape</th>
+                  <th scope="col" class="text-end">Parameters</th>
+               </tr>
+            </thead>
+            <tbody>
+               @for (p of model.parameters; track p.name) {
+               <tr [class.table-active]="store.highlight().has(p.name)">
+                  <th scope="row">
+                     <button type="button" class="btn btn-link btn-sm p-0"
+                        [attr.aria-pressed]="store.selectedTensor() === p.name" (click)="toggle(p.name)">
+                        {{ p.name }}
+                     </button>
+                     @if (editedCount(p.name); as n) {
+                     <span class="badge text-bg-warning ms-1">{{ n }} edited</span>
+                     }
+                  </th>
+                  <td>{{ p.shape.join(' x ') }}</td>
+                  <td class="text-end">{{ p.count }}</td>
+               </tr>
+               }
+            </tbody>
+            <tfoot>
+               <tr>
+                  <th scope="row" colspan="2">Total</th>
+                  <td class="text-end">{{ model.totalParameters }}</td>
+               </tr>
+            </tfoot>
+         </table>
+      </div>
+      @if (selectedRows(); as rows) {
+      <h3 class="h6">{{ store.selectedTensor() }}</h3>
+      <div class="table-responsive">
+         <table class="table table-sm tabular">
+            <tbody>
+               @for (row of rows; track $index) {
+               <tr>
+                  @for (v of row; track $index) {
+                  <td>{{ format(v) }}</td>
+                  }
+               </tr>
+               }
+            </tbody>
+         </table>
+      </div>
+      }
+   </details>
+   }
+</section>

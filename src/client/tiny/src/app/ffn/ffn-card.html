@@ -1,0 +1,160 @@
+<section class="card mb-3" aria-labelledby="ffn-title" data-testid="ffn">
+   <div class="card-body">
+      <h3 id="ffn-title" class="h5 mt-1 mb-2">
+         Feed-forward, step by step: character [ <span class="text-accent">{{ character() }}</span> ] at position [ <span
+            class="text-accent">{{ store.position() }}</span> ]
+      </h3>
+      <p class="small mt-2 h4 text-highlight">
+         These are the same calculation as calculations done above. Output matrice -block0.ffn.out is not changed in
+         anyway.
+      </p>
+      <p class="small mt-4">
+         {{ dModel() }} numbers from <span class="text-accent h6">LayerNorm 2</span> become {{ hidden() }} hidden
+         neurons, pass through <span class="text-accent h6">GELU</span>, and become
+         {{ dModel() }} numbers again. Every position goes through the same weights on its own: no characters are mixed
+         here. The weights and biases are learned parameters, not calculated from your text.
+      </p>
+      <p class="small mb-5">GELU (<span class="font-monospace">Gaussian Error Linear Unit</span>) is an
+         activation
+         function used
+         in neural networks - large positive inputs pass through, large negative inputs become almost 0,
+         and the change between them is gradual.</p>
+
+      @if (pre().length === 0 || act().length === 0 || out().length === 0) {
+      <p class="small mb-0" data-testid="ffn-unavailable">The feed-forward values are unavailable.</p>
+      } @else {
+      <div [class.opacity-50]="store.forwardUpdating()">
+         @if (network(); as n) {
+         <app-ffn-diagram [network]="n" [selected]="selected()" (picked)="select($event.layer, $event.index)" />
+         } @else {
+         <p class="small" data-testid="ffn-network-unavailable">The network diagram is unavailable: the weights are
+            missing.</p>
+         }
+      </div>
+      <div class="row g-3 align-items-start" [class.opacity-50]="store.forwardUpdating()">
+         <div class="col-12 col-xl-6">
+            <p class="small mb-1">Hidden neurons: before GELU → after GELU</p>
+            <div class="d-flex flex-wrap gap-1 mb-3" role="group" aria-label="Hidden neurons">
+               @for (v of pre(); track $index; let i = $index) {
+               <button type="button" class="btn btn-sm btn-outline-secondary tabular ffn-value" data-layer="hidden"
+                  [attr.tabindex]="tabStop('hidden', i)" [attr.aria-pressed]="isSelected('hidden', i)"
+                  [attr.aria-label]="'Hidden neuron ' + i + ': before GELU ' + v + ', after GELU ' + act()[i]"
+                  (click)="select('hidden', i)" (keydown)="onKey($event, 'hidden', i)">
+                  <span class="d-block small">n{{ i }}</span>{{ v.toFixed(3) }}<span class="d-block">→ {{
+                     act()[i].toFixed(3) }}</span>
+               </button>
+               }
+            </div>
+            <p class="small mb-1 font-monospace">block0.ffn.out</p>
+            <div class="d-flex flex-wrap gap-1" role="group" aria-label="Output dimensions">
+               @for (v of out(); track $index; let i = $index) {
+               <button type="button" class="btn btn-sm btn-outline-secondary tabular ffn-value" data-layer="out"
+                  [attr.tabindex]="tabStop('out', i)" [attr.aria-pressed]="isSelected('out', i)"
+                  [attr.aria-label]="'Output dimension ' + i + ': ' + v" (click)="select('out', i)"
+                  (keydown)="onKey($event, 'out', i)">
+                  <span class="d-block small">d{{ i }}</span>{{ v.toFixed(3) }}
+               </button>
+               }
+            </div>
+         </div>
+
+         <div class="col-12 col-xl-6">
+            @if (selected(); as s) {
+            <div class="border rounded p-3" role="region" aria-labelledby="ffn-explain-title" data-testid="ffn-explain">
+               <h4 id="ffn-explain-title" class="h6">
+                  How {{ s.layer === 'hidden' ? 'hidden neuron' : 'output' }}
+                  [ <span class="text-accent">{{ s.layer === 'hidden' ? 'n' : 'd' }}{{ s.index }}</span> ] was calculated
+               </h4>
+               @if (explanation(); as e) {
+               <app-math [formula]="formula()" [display]="true" />
+               <p class="small">
+                  The inputs are <code>{{ names().source }}</code> at this position. The weights are column
+                  {{ s.index }} of <code>{{ names().w }}</code>, and the bias is number {{ s.index }} of
+                  <code>{{ names().b }}</code>.
+               </p>
+               <div class="form-check small mb-2">
+                  <input class="form-check-input" type="checkbox" id="ffn-precision" [checked]="fullPrecision()"
+                     (change)="fullPrecision.set(!fullPrecision())" />
+                  <label class="form-check-label" for="ffn-precision">Show full precision</label>
+               </div>
+               <div class="table-responsive">
+                  <table class="table table-sm tabular small table-wide mb-1" data-testid="ffn-terms">
+                     <thead>
+                        <tr>
+                           <th scope="col">i</th>
+                           <th scope="col" class="text-end">{{ names().input }}[ i ]</th>
+                           <th scope="col" class="text-end">{{ names().weight }}[ i ][ {{ s.index }} ]</th>
+                           <th scope="col" class="text-end">Product</th>
+                        </tr>
+                     </thead>
+                     <tbody>
+                        @for (t of e.terms; track $index) {
+                        <tr>
+                           <th scope="row">{{ $index }}</th>
+                           <td class="text-end">{{ f(t.input) }}</td>
+                           <td class="text-end">{{ f(t.weight) }}</td>
+                           <td class="text-end">{{ f(t.product) }}</td>
+                        </tr>
+                        }
+                     </tbody>
+                     <tfoot data-testid="ffn-sum">
+                        <tr class="table-active fw-bold">
+                           <th scope="row" colspan="3" class="text-warning-emphasis">Sum</th>
+                           <td class="text-end text-warning-emphasis" data-testid="ffn-total" [attr.title]="e.sum">{{
+                              f(e.sum) }}</td>
+                        </tr>
+                        <tr class="table-active fw-bold">
+                           <th scope="row" colspan="3" class="text-warning-emphasis">Bias</th>
+                           <td class="text-end text-warning-emphasis" data-testid="ffn-bias" [attr.title]="e.bias">{{
+                              f(e.bias) }}</td>
+                        </tr>
+                        <tr class="table-active fw-bold">
+                           <th scope="row" colspan="3" class="text-warning-emphasis">Sum + bias</th>
+                           <td class="text-end text-warning-emphasis" data-testid="ffn-result"
+                              [attr.title]="e.result.computed">{{ f(e.result.computed) }}</td>
+                        </tr>
+                     </tfoot>
+                  </table>
+               </div>
+               @if (!e.result.matches) {
+               <p class="small text-danger mb-1" role="alert">Warning: the two differ by more than {{ tolerance }}.</p>
+               }
+
+               @if (neuron(); as n) {
+               <h5 class="h6 mt-3">GELU</h5>
+               <app-math [formula]="geluFormula" [display]="true" />
+               <p class="small tabular mb-1" data-testid="ffn-gelu">
+                  GELU({{ f(n.result.traced) }}) = <strong>{{ f(n.gelu.traced) }}</strong>.
+               </p>
+               @if (!n.gelu.matches) {
+               <p class="small text-danger mb-1" role="alert">Warning: GELU differs by more than {{ tolerance }}.</p>
+               }
+               @if (curve(); as c) {
+               <svg [attr.viewBox]="'0 0 ' + plot.width + ' ' + plot.height" role="img"
+                  [attr.aria-label]="'GELU curve. Neuron ' + s.index + ' goes from ' + f(n.result.traced) + ' to ' + f(n.gelu.traced)">
+                  <line class="axis" x1="0" [attr.x2]="plot.width" [attr.y1]="c.zeroY" [attr.y2]="c.zeroY" />
+                  <line class="axis" y1="0" [attr.y2]="plot.height" [attr.x1]="c.zeroX" [attr.x2]="c.zeroX" />
+                  <polyline class="curve" [attr.points]="c.line" />
+                  @for (p of c.points; track $index) {
+                  <circle class="other" [attr.cx]="p.x" [attr.cy]="p.y" r="2.5" />
+                  }
+                  <circle class="chosen" [attr.cx]="c.points[s.index].x" [attr.cy]="c.points[s.index].y" r="6" />
+               </svg>
+               <p class="small text-body-secondary mb-1">
+                  Input from −{{ c.range }} to {{ c.range }}. The ring is this neuron, the dots are all
+                  {{ hidden() }} neurons of this position. Large negative inputs end up near 0, large positive ones
+                  pass almost unchanged.
+               </p>
+               }
+               }
+               <p class="small text-body-secondary mb-0">Shown values are rounded, so the last digit can differ.</p>
+               } @else {
+               <p class="small mb-0">The calculation is unavailable: the trace or the weights lack a needed value.</p>
+               }
+            </div>
+            }
+         </div>
+      </div>
+      }
+   </div>
+</section>

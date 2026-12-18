@@ -1,0 +1,52 @@
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.4rem;
+}
+
+/* Tokens of one pre-split piece sit together and share an underline. */
+.piece {
+  display: inline-flex;
+  gap: 2px;
+  padding-bottom: 3px;
+  border-bottom: 3px solid var(--st-prompt-border);
+}
+
+.chip {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 2rem;
+  padding: 0.15rem 0.4rem;
+  font: inherit;
+  color: var(--bs-body-color);
+  background: var(--bs-tertiary-bg);
+  border: 1px solid var(--st-prompt-border);
+  border-radius: 0.3rem;
+  white-space: pre;
+}
+
+.chip-text {
+  font-family: var(--bs-font-monospace);
+}
+
+.chip-id {
+  font-size: 0.7rem;
+  color: var(--bs-secondary-color);
+}
+
+.chip-tag {
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-weight: 600;
+}
+
+.chip.selected {
+  border-width: 3px;
+  border-color: var(--st-story-border);
+}
+
+.chip.end {
+  border-style: dashed;
+}

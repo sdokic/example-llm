@@ -1,0 +1,27 @@
+<div class="mb-2">
+  <div class="d-flex flex-wrap align-items-baseline column-gap-3 mb-1">
+    <label for="text" class="form-label small fw-semibold mb-0">Your text</label>
+    <div id="text-help" class="form-text mt-0">
+      Up to {{ maxLength() }} characters. Allowed: {{ allowed() }} ({{ store.text().length }}/{{ maxLength() }})
+    </div>
+  </div>
+  <input
+    id="text"
+    type="text"
+    class="form-control font-monospace"
+    autocomplete="off"
+    spellcheck="false"
+    [class.is-invalid]="store.forwardError() !== null"
+    [attr.maxlength]="maxLength()"
+    [attr.aria-invalid]="store.forwardError() !== null"
+    aria-describedby="text-help text-error"
+    [value]="store.text()"
+    (input)="onInput($event)"
+  />
+  <div id="text-error" class="invalid-feedback d-block" role="alert">
+    {{ store.forwardError() }}
+    @if (store.forwardError() && store.forwardRetryable()) {
+      <button type="button" class="btn btn-sm btn-outline-danger ms-2" (click)="store.retryForward()">Retry</button>
+    }
+  </div>
+</div>

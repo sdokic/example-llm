@@ -1,0 +1,14 @@
+:host { display: block; min-width: 0; }
+.prob-list { display: grid; gap: 0.25rem; }
+.prob-row {
+  display: grid;
+  grid-template-columns: 1.5rem minmax(0, 1fr) 5rem;
+  align-items: center;
+  gap: 0.15rem 0.5rem;
+  padding: 0.25rem;
+}
+.prob-label { color: var(--llm-accent); font-size: 1.25rem; line-height: 1.2; }
+.prob-leading { font-weight: 600; }
+.prob-leader { grid-column: 2 / -1; color: var(--llm-accent); }
+.prob-value { width: auto; }
+summary { cursor: pointer; }

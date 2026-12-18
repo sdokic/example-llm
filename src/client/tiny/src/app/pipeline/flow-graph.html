@@ -1,0 +1,187 @@
+<ng-template #picker let-forward="forward" let-name="name">
+   <div class="d-flex flex-wrap align-items-center gap-1" role="group" [attr.aria-label]="name">
+      <span class="small me-2">Reading character:</span>
+      @for (token of forward.tokenTexts; track $index; let i = $index) {
+      <button type="button" class="btn btn-sm choose" [class.btn-primary]="store.position() === i"
+         [class.btn-outline-secondary]="store.position() !== i" [attr.aria-pressed]="store.position() === i"
+         [attr.aria-label]="'Character ' + label(token) + ' at position ' + i" [disabled]="store.forwardUpdating()"
+         (click)="choose(i)">{{ label(token) }}<small>{{ i }}</small></button>
+      }
+   </div>
+</ng-template>
+
+<ng-template #strip let-cells="cells" let-winner="winner">
+   <span class="cells">
+      @for (cell of cells; track $index) {
+      <span class="cell" [class.winner]="winner === cell.label" [class.negative]="cell.value < 0"
+         [style.--a]="cell.alpha" [attr.title]="'[ ' + cell.label + ' ] = ' + cell.value">
+         <small>{{ cell.label }}</small>{{ cell.text }}
+      </span>
+      } @empty {
+      <span class="small text-body-secondary">Not in trace</span>
+      }
+   </span>
+</ng-template>
+
+<ng-template #stepList let-steps="steps" let-winner="winner">
+   @for (step of steps; track step.title) {
+   <li class="step" [attr.data-step]="step.title">
+      <div class="d-flex flex-wrap align-items-baseline gap-2">
+         <h3 class="h6 mb-0">{{ step.title }}</h3>
+         <span class="badge text-bg-secondary text-wrap">{{ step.kind }}</span>
+         <button type="button" class="btn btn-link btn-sm p-0 ms-auto" (click)="openStage(step.stage)"
+            [attr.aria-label]="'Open ' + step.title + ' in the pipeline'">Open in pipeline</button>
+      </div>
+      <p class="small text-body-secondary mb-1">{{ step.explain }}</p>
+      @for (line of step.lines; track line.name) {
+      <div class="line" [attr.data-line]="line.name">
+         <span class="name"><span class="op">{{ line.op }}</span> <code>{{ line.name }}</code></span>
+         <ng-container
+            *ngTemplateOutlet="strip; context: { cells: line.cells, winner: line.name === 'probabilities' ? winner : null }" />
+      </div>
+      }
+   </li>
+   }
+</ng-template>
+
+<section aria-labelledby="flow-title" [attr.aria-busy]="store.forwardUpdating()">
+   <h2 id="flow-title" class="h5">From character to prediction</h2>
+   <p class="small text-body-secondary">Choose a character to follow it through every step, from top to bottom, to the
+      next-character probabilities. Choose it again to replay. Open in pipeline shows a step in detail; choose Flow Graph to
+      come back.</p>
+   @if (store.forward(); as forward) {
+   <div class="mb-3">
+      <ng-container *ngTemplateOutlet="picker; context: { forward: forward, name: 'Reading character' }" />
+   </div>
+   @if (view(); as v) {
+   <div [class.opacity-50]="store.forwardUpdating()" [attr.data-outdated]="store.forwardUpdating() ? '' : null">
+      <p class="answer" aria-live="polite" aria-atomic="true">
+         @if (store.forwardUpdating()) { Updating… }
+         @else if (v.winner; as winner) {
+         After <strong>{{ label(forward.tokenTexts[store.position()]) }}</strong> at position {{ store.position() }},
+         the most likely next character is <strong class="answer-char">{{ winner.label }}</strong>
+         ({{ (winner.probability * 100).toFixed(2) }}%).
+         }
+      </p>
+      @for (run of runs(); track run) {
+      <ol class="steps">
+         <ng-container *ngTemplateOutlet="stepList; context: { steps: v.before }" />
+
+         <li class="step" data-step="Attention">
+            <div class="d-flex flex-wrap align-items-baseline gap-2">
+               <h3 class="h6 mb-0">Attention</h3>
+               <span class="badge text-bg-primary text-wrap">brings in earlier characters</span>
+               <button type="button" class="btn btn-link btn-sm p-0 ms-auto" (click)="openStage('attention')"
+                  aria-label="Open Attention in the pipeline">Open in pipeline</button>
+            </div>
+            <p class="small text-body-secondary mb-2">block0.ln1 is turned into a query (q), key (k) and value (v) for
+               every character. The query of the selected character is compared with each key (score), softmax turns the
+               scores into weights, and each head output is the values added up by weight. Later characters are masked.
+            </p>
+            @for (head of v.heads; track head.head) {
+            <div class="head border rounded p-2 mb-2" [attr.data-head]="head.head">
+               <h4 class="small fw-semibold">Head {{ head.head }}</h4>
+               <div class="line">
+                  <span class="name">query <code>q</code></span>
+                  <ng-container *ngTemplateOutlet="strip; context: { cells: head.query }" />
+               </div>
+               <div class="table-responsive" tabindex="0" role="region"
+                  [attr.aria-label]="'Head ' + head.head + ' sources'">
+                  <table class="table table-sm align-middle mb-2">
+                     <thead>
+                        <tr>
+                           <th>Character</th>
+                           <th>weight</th>
+                           <th>score</th>
+                           <th>key k</th>
+                           <th>value v</th>
+                        </tr>
+                     </thead>
+                     <tbody>
+                        @for (source of head.sources; track source.position) {
+                        <tr data-source>
+                           <th scope="row">{{ source.label }} <small>{{ source.position }}</small></th>
+                           <td class="weight">
+                              {{ (source.weight * 100).toFixed(1) }}%
+                              <span class="bar" [style.width.%]="source.weight * 100"></span>
+                           </td>
+                           <td>{{ source.score }}</td>
+                           <td><ng-container *ngTemplateOutlet="strip; context: { cells: source.key }" /></td>
+                           <td><ng-container *ngTemplateOutlet="strip; context: { cells: source.value }" /></td>
+                        </tr>
+                        }
+                     </tbody>
+                  </table>
+               </div>
+               <div class="line">
+                  <span class="name"><span class="op">=</span> head output</span>
+                  <ng-container *ngTemplateOutlet="strip; context: { cells: head.output }" />
+               </div>
+            </div>
+            }
+         </li>
+
+         <ng-container *ngTemplateOutlet="stepList; context: { steps: v.after, winner: v.winner?.label }" />
+      </ol>
+      }
+      @if (network(); as net) {
+      <div class="mb-3" data-testid="flow-network">
+         <h3 class="h6">The whole network</h3>
+         <p class="small text-body-secondary mt-2">Choose a character to fire the nodes step by step, up to the most
+            likely next character (green ring). Point at a circle to light its direct links. Choose it to keep them and
+            see its value; an Embeddings circle lights its path to that character instead, and Hide others removes
+            everything off that path. Choose it again or press Escape to see all. Arrow keys move between circles.
+            Scroll sideways to follow the network.</p>
+         <div class="d-flex flex-wrap align-items-center gap-2 mb-2 mt-4">
+            <ng-container *ngTemplateOutlet="picker; context: { forward: forward, name: 'Fire the network' }" />
+            <div class="btn-group btn-group-sm ms-sm-4" role="group" aria-label="Lines show">
+               @for (option of modes; track option[0]) {
+               <button type="button" class="btn" [class.btn-primary]="mode() === option[0]"
+                  [class.btn-outline-secondary]="mode() !== option[0]" [attr.aria-pressed]="mode() === option[0]"
+                  (click)="mode.set(option[0])">{{ option[1] }}</button>
+               }
+            </div>
+            <div class="btn-group btn-group-sm" role="group" aria-label="Off the path of a chosen Embeddings circle">
+               @for (option of pruneOptions; track option[0]) {
+               <button type="button" class="btn" [class.btn-primary]="prune() === option[0]"
+                  [class.btn-outline-secondary]="prune() !== option[0]" [attr.aria-pressed]="prune() === option[0]"
+                  [disabled]="!hasRoot()" [attr.aria-describedby]="hasRoot() ? null : 'flow-prune-hint'"
+                  (click)="prune.set(option[0])">{{ option[1] }}</button>
+               }
+            </div>
+            @if (!hasRoot()) {
+            <span id="flow-prune-hint" class="small text-body-secondary">Select a circle in the Embeddings column to use
+               these.</span>
+            }
+         </div>
+         @if (net.mismatched.length) {
+         <p class="small text-danger" role="alert">Warning: the summed contributions differ from the trace in: {{
+            net.mismatched.join(', ') }}.</p>
+         }
+         @for (run of runs(); track run) {
+         <app-flow-diagram class="border rounded p-2" [net]="net" [mode]="mode()" [prune]="prune()"
+            (rootSelected)="hasRoot.set($event)" (open)="openStage($event)" />
+         }
+         <p class="small text-body-secondary mt-2" data-testid="flow-legend">
+            @if (mode() === 'weights') {
+            Solid blue lines are positive learned weights and dashed red lines negative ones; thicker is larger.
+            } @else {
+            Learned-weight lines show input value times weight for this character: solid blue adds to the target, dashed
+            red subtracts, and thicker is larger between the same two columns.
+            }
+            A strong line does not prove it caused the prediction; test that on the Experiments tab. Grey lines are
+            value-by-value steps, and the dashed arcs carry the residual shortcuts. Faint lines show which query values
+            each attention weight is computed from, and the lines after it are as thick as that weight. Keys, values and
+            biases are not drawn. @if (mode() === 'weights') { Stronger lines lead into the most likely character. }
+         </p>
+      </div>
+      }
+      <p class="small text-body-secondary mb-0">Orange cells are positive, blue cells are negative; stronger color means
+         a larger size within its row. The outlined probability is the highest; generation can sample another character.
+      </p>
+   </div>
+   }
+   } @else {
+   <p class="text-body-secondary">Enter some text to see its path through the model.</p>
+   }
+</section>

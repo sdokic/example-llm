@@ -1,0 +1,57 @@
+<div class="mt-4" data-testid="attn-arcs">
+   <h3 class="h6 mb-1">Where [ <span class="text-accent">{{ labels()[row()] }}{{ row() }}</span> ] looks</h3>
+   <p class="small mb-2">
+      A thicker arc means a larger weight. It shows how much of that position's value vector is mixed in, not that the
+      position caused the prediction. Dashed circles are later characters, which cannot be looked at. Select a
+      character to read from it.
+   </p>
+   <div class="row row-cols-1 row-cols-md-2 g-3">
+   @for (h of heads(); track h.head) {
+   <div class="col">
+   <h4 class="small fw-bold mb-0">Head {{ h.head }}</h4>
+   @if (h.ablated) {
+   <p class="small text-body-secondary p-3 border rounded" role="note">
+      Head {{ h.head }} is switched off in an experiment, so its attention is not shown.
+   </p>
+   } @else {
+   <div class="scroll">
+      <!-- Fills its column up to twice the natural size; below the natural size it scrolls. -->
+      <svg [attr.viewBox]="'0 0 ' + h.layout.width + ' ' + h.layout.height" [style.min-width.px]="h.layout.width"
+         [style.max-width.px]="h.layout.width * 2" role="group"
+         [attr.aria-label]="'Head ' + h.head + ' attention arcs'">
+         @for (a of h.layout.arcs; track a.position) {
+         <path class="arc" [attr.d]="a.path" [attr.stroke-width]="a.width">
+            <title>{{ labels()[a.position] }}{{ a.position }}: {{ a.weight.toFixed(3) }}</title>
+         </path>
+         }
+         @for (a of h.layout.arcs; track a.position) {
+         @if (a.printed) {
+         <text class="weight" [attr.x]="a.labelX" [attr.y]="a.labelY" text-anchor="middle" aria-hidden="true">
+            {{ a.weight.toFixed(3) }}
+         </text>
+         }
+         }
+         @for (n of h.layout.nodes; track n.position) {
+         <g class="node" role="button" tabindex="0" [class.later]="n.later" [class.selected]="n.position === row()"
+            [attr.data-position]="n.position" [attr.aria-pressed]="n.position === row()"
+            [attr.aria-label]="nodeName(h.head, n.position, h.layout.arcs[n.position]?.weight)"
+            (click)="select($event, n.position)" (keydown.enter)="select($event, n.position)"
+            (keydown.space)="select($event, n.position)">
+            <title>{{ nodeName(h.head, n.position, h.layout.arcs[n.position]?.weight) }}</title>
+            <rect class="focus-ring" [attr.x]="n.x - 20" [attr.y]="h.layout.baseline - 10" width="40" height="46"
+               rx="4" />
+            <rect [attr.x]="n.x - 20" [attr.y]="h.layout.baseline - 10" width="40" height="46" fill="transparent" />
+            <circle [attr.cx]="n.x" [attr.cy]="h.layout.baseline" r="6" />
+            <text [attr.x]="n.x" [attr.y]="h.layout.baseline + 27" text-anchor="middle">
+               {{ labels()[n.position] }}{{ n.position }}
+            </text>
+         </g>
+         }
+      </svg>
+   </div>
+   <p class="small mb-2" data-testid="arc-summary">{{ h.summary }}</p>
+   }
+   </div>
+   }
+   </div>
+</div>

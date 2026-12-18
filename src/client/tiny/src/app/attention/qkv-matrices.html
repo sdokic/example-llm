@@ -1,0 +1,169 @@
+<section class="qkv card mb-3" aria-labelledby="qkv-title" data-testid="qkv">
+   <div class="card-body">
+      <h3 id="qkv-title" class="h6"><span class="h4 fw-bold text-accent d-block mb-3">1. Q, K and V calculation</span>Q,
+         K, V matrices &nbsp; &nbsp; &nbsp; &nbsp; Z = LayerNorm1 output</h3>
+      <p>The normalized matrix (Z) is multiplied by three learned weight matrices.</p>
+      <div class="row">
+         <div class="col-6">
+            <ul class="list-unstyled">
+               <li><span class="fw-bold text-highlight font-monospace small">block0.attn.wq</span></li>
+               <li><span class="fw-bold text-highlight font-monospace small">block0.attn.wk</span></li>
+               <li><span class="fw-bold text-highlight font-monospace small">block0.attn.wv</span></li>
+            </ul>
+         </div>
+         <div class="col-6">
+            <ul class="no-markers">
+               <li><app-math formula="\mathbf{Q} = \mathbf{Z} \cdot \mathbf{W}_Q" /></li>
+               <li><app-math formula="\mathbf{K} = \mathbf{Z} \cdot \mathbf{W}_K" /></li>
+               <li><app-math formula="\mathbf{V} = \mathbf{Z} \cdot \mathbf{W}_V" /></li>
+            </ul>
+         </div>
+      </div>
+
+      @if (rows().length === 0) {
+      <p class="small text-body-secondary mb-0" data-testid="qkv-empty">
+         Enter some text to see the Q, K and V matrices.
+      </p>
+      } @else {
+      <div class="row g-3 align-items-start">
+         <div class="col-12 col-xl-7">
+            <div class="btn-group btn-group-sm mb-2" role="tablist" aria-label="Matrix">
+               @for (t of tabs; track t.kind; let i = $index) {
+               <button type="button" role="tab" class="btn" [class.btn-secondary]="kind() === t.kind"
+                  [class.btn-outline-secondary]="kind() !== t.kind" [id]="'qkv-tab-' + t.kind"
+                  [attr.aria-selected]="kind() === t.kind" [attr.aria-controls]="'qkv-panel'"
+                  [attr.tabindex]="kind() === t.kind ? 0 : -1" (click)="select(t.kind)"
+                  (keydown)="onTabKey($event, i)">{{
+                  t.name
+                  }} ({{ t.short }})</button>
+               }
+            </div>
+            <div id="qkv-panel" role="tabpanel" [attr.aria-labelledby]="'qkv-tab-' + kind()" class="table-responsive"
+               [class.opacity-50]="store.forwardUpdating()">
+               <table class="table table-sm tabular qkv-table mb-2 mt-2">
+                  <caption class="visually-hidden">{{ tab().name }} matrix: one row per character, one column per
+                     dimension.
+                  </caption>
+                  <thead>
+                     <tr>
+                        <td class="qkv-label"></td>
+                        @for (g of groups(); track g.head) {
+                        <th scope="colgroup" [attr.colspan]="g.span"
+                           [class]="'qkv-band text-center qkv-h' + (g.head % 2)">
+                           <span class="text-secondary-accent text-size-130">Head {{ g.head }}</span>
+                        </th>
+                        }
+                     </tr>
+                     <tr>
+                        <td class="qkv-label"></td>
+                        @for (c of columns(); track c) {
+                        <th scope="col" class="text-center" [class.qkv-sep]="startsHead(c)">d{{ c }}</th>
+                        }
+                     </tr>
+                  </thead>
+                  <tbody>
+                     @for (row of rows(); track $index; let r = $index) {
+                     <tr [class.qkv-row-selected]="store.position() === r">
+                        <th scope="row" class="qkv-label">
+                           <button type="button" class="btn btn-link btn-sm p-0 no-underline text-size-17px weight-500"
+                              [attr.aria-pressed]="store.position() === r"
+                              [attr.aria-label]="'Select character ' + labels()[r] + ' at position ' + r"
+                              (click)="selectRow(r)">{{
+                              labels()[r] }} <sub>{{ r }}</sub></button>
+                        </th>
+                        @for (v of row; track $index; let c = $index) {
+                        <td class="text-center" [class]="'qkv-cell qkv-h' + (headOf(c) % 2)"
+                           [class.qkv-sep]="startsHead(c)" [style.--s]="strength(v)" [attr.title]="'' + v">
+                           <button type="button" [attr.data-cell]="r + '-' + c" [attr.tabindex]="tabStop(r, c)"
+                              [attr.aria-pressed]="isSelected(r, c)" [attr.aria-label]="cellName(r, c, v)"
+                              (click)="selectCell(r, c)" (keydown)="onCellKey($event, r, c)">{{ v.toFixed(3) }}</button>
+                        </td>
+                        }
+                     </tr>
+                     }
+                  </tbody>
+               </table>
+            </div>
+            <p class="small text-body-secondary mb-0 mt-2" data-testid="qkv-caption">
+               <span class="text-accent weight-600">{{ tab().caption }}</span>
+               <br>Each row is one character, because this
+               model has one character per token. Columns
+               d0 to d{{ dModel() - 1 }} are grouped by head: each head owns {{ headSize() }} of them and the
+               header band shows which.
+            </p>
+
+         </div>
+         <div class="col-12 col-xl-5">
+            @if (selected(); as s) {
+            <div class="border rounded p-3" role="region" aria-labelledby="qkv-explain-title" data-testid="qkv-explain">
+               <h4 id="qkv-explain-title" class="h6">
+                  How <span class="text-size-140 font-monospace weight-600 text-accent">{{ tab().short
+                     }}</span> was
+                  calculated: [ <span class="text-accent">{{ labels()[s.row] }}{{ s.row }}</span> ],
+                  [ <span class="text-accent">d{{ s.col }}</span> ] (Head {{ headOf(s.col) }})
+               </h4>
+               @if (explanation(); as e) {
+               <app-math [formula]="formula()" [display]="true" />
+               <details class="mb-2" data-testid="qkv-about">
+                  <summary class="small">Where <span class="text-size-140 font-monospace weight-600 text-accent">Z</span>
+                     and <span class="text-size-140 font-monospace weight-600 text-accent">W</span> come from
+                  </summary>
+                  <p class="small mt-2 mb-1">
+                     Z [ {{ s.row }} ] is the row of <code>block0.ln1</code> for this character: the output of the
+                     <span class="text-accent weight-500 font-monospace">LayerNorm 1</span>.<br>
+                     W is column d{{ s.col }} of <code>block0.attn.w{{ kind() }}</code>. Its numbers are learned
+                     parameters from
+                     <span class="weight-600 font-monospace">data/weights.json</span>.
+                  </p>
+               </details>
+               <div class="table-responsive">
+                  <table class="table table-sm tabular small table-wide mb-1" data-testid="qkv-terms">
+                     <thead>
+                        <tr>
+                           <th scope="col">i</th>
+                           <th scope="col" class="text-end">Z[ {{ s.row }} ][ i ]</th>
+                           <th scope="col" class="text-end">W{{ kind() }}[ i ][ <span class="text-accent">{{ s.col
+                                 }}</span> ]</th>
+                           <th scope="col" class="text-end">Product</th>
+                        </tr>
+                     </thead>
+                     <tbody>
+                        @for (t of e.terms; track $index) {
+                        <tr>
+                           <th scope="row">{{ $index }}</th>
+                           <td class="text-end">{{ f(t.z) }}</td>
+                           <td class="text-end">{{ f(t.w) }}</td>
+                           <td class="text-end">{{ f(t.product) }}</td>
+                        </tr>
+                        }
+                     </tbody>
+                     <tfoot>
+                        <tr class="table-active fw-bold">
+                           <th scope="row" colspan="3" class="text-warning-emphasis">Sum</th>
+                           <td class="text-end text-warning-emphasis" data-testid="qkv-total" [attr.title]="e.sum">{{
+                              f(e.sum) }}</td>
+                        </tr>
+                     </tfoot>
+                  </table>
+               </div>
+               @if (!e.matches) {
+               <p class="small text-danger mb-1" role="alert">
+                  Warning: the two differ by more than {{ tolerance }}.
+               </p>
+               }
+               <p class="small text-body-secondary mb-2">Shown values are rounded, so the last digit can differ.</p>
+               <div class="form-check small mb-0">
+                  <input class="form-check-input" type="checkbox" id="qkv-precision" [checked]="fullPrecision()"
+                     (change)="fullPrecision.set(!fullPrecision())" />
+                  <label class="form-check-label" for="qkv-precision">Show full precision</label>
+               </div>
+               } @else {
+               <p class="small mb-0">The calculation is unavailable: the trace or the weights lack a needed value.</p>
+               }
+            </div>
+            }
+         </div>
+      </div>
+      }
+   </div>
+</section>

@@ -1,0 +1,109 @@
+<h2 class="h4">Attention</h2>
+<p class="text-body-secondary">
+  Before the model predicts the next token, every word looks back at the words before it and decides how much to take
+  from each. That looking is called attention. Each block has several heads, and each head learns to look in its own way.
+</p>
+
+<section class="card card-body mb-3" aria-label="Text and block">
+  <div class="mb-2">
+    <label for="attention-text" class="form-label fw-semibold">Text</label>
+    <textarea
+      id="attention-text"
+      class="form-control"
+      rows="2"
+      [class.is-invalid]="store.tooLong() || store.fieldError()"
+      [value]="store.text()"
+      [disabled]="locked()"
+      aria-describedby="attention-count"
+      [attr.aria-invalid]="store.tooLong() || store.fieldError() ? 'true' : null"
+      (input)="store.setText($any($event.target).value)"
+    ></textarea>
+    <div
+      id="attention-count"
+      class="small mt-1"
+      [class.text-danger-emphasis]="store.tooLong() || store.fieldError()"
+      [class.text-body-secondary]="!store.tooLong() && !store.fieldError()"
+      data-testid="attention-count"
+    >
+      {{ store.text().length.toLocaleString('en-US') }}
+      @if (store.maxChars(); as max) {
+        / {{ max.toLocaleString('en-US') }}
+      }
+      characters
+      @if (tokenCountText(); as t) {
+        , {{ t }}
+      }
+      @if (store.maxTokens(); as m) {
+        (the model can look at {{ m }} tokens at most)
+      }
+      @if (store.tooLong()) {
+        <strong> - too long. Nothing is sent until the text is shorter.</strong>
+      }
+    </div>
+    @if (store.fieldError(); as e) {
+      <div class="text-danger-emphasis small" data-testid="attention-field-error">{{ e }}</div>
+    }
+  </div>
+
+  <div class="mb-3" role="group" aria-label="Example texts">
+    <span class="small text-body-secondary me-2">Examples:</span>
+    @for (e of examples; track e.label) {
+      <button type="button" class="btn btn-outline-secondary btn-sm me-1 mb-1" [disabled]="locked()" (click)="store.setText(e.text, true)">
+        {{ e.label }}
+      </button>
+    }
+  </div>
+
+  <div class="row g-2 align-items-end">
+    <div class="col-8 col-md-4">
+      <label for="attention-block" class="form-label mb-1">Block</label>
+      <select id="attention-block" class="form-select" [disabled]="locked() || blockChoices().length === 0" (change)="setBlock($event)">
+        @for (b of blockChoices(); track b) {
+          <option [value]="b" [selected]="store.block() === b">Block {{ b + 1 }} of {{ store.blocks() }}</option>
+        }
+      </select>
+    </div>
+    <div class="col-12 col-md-8 small text-body-secondary">
+      The model has {{ store.blocks() }} blocks with {{ store.headCount() }} heads each. Each block runs on the output of
+      the one before it, so later blocks look at richer versions of the words.
+    </div>
+  </div>
+</section>
+
+@if (store.state() === 'failed' && store.error(); as e) {
+  <div class="alert alert-warning" role="alert" data-testid="attention-error">
+    {{ e }} <button type="button" class="btn btn-sm btn-primary ms-2" (click)="store.retry()">Retry</button>
+  </div>
+}
+
+@switch (store.state()) {
+  @case ('empty') {
+    <p class="text-body-secondary" data-testid="attention-empty">Type some text to see its attention.</p>
+  }
+  @case ('loading') {
+    <p class="text-body-secondary" role="status" data-testid="attention-loading">Asking the model…</p>
+  }
+}
+
+@if (store.response(); as r) {
+  @if (r.tokenCount > 0) {
+    <section [attr.aria-busy]="store.state() === 'loading'" aria-labelledby="grid-heading" class="mb-3">
+      <h3 id="grid-heading" class="h5">Block {{ r.block + 1 }}: one heatmap per head</h3>
+      <p class="small mb-2">
+        Each row is a word; the cells show how much it attends to each earlier word. The cells above the diagonal are
+        hatched because a word cannot look at later words. Every row adds up to 1.
+      </p>
+      <p class="small text-body-secondary mb-2">Select a word to follow its row in every head:</p>
+      <app-token-strip />
+      <app-heat-legend />
+      <app-head-grid />
+      <p class="small mt-2 mb-0 text-body-secondary" data-testid="rule-note">
+        Head labels are rough: {{ r.summaryRule.text }} Heads in small models are often hard to interpret, and many attend
+        mostly to the first token or the previous one.
+      </p>
+    </section>
+    <app-head-detail />
+  }
+}
+
+<p class="visually-hidden" role="status" aria-live="polite" data-testid="attention-announcement">{{ store.announcement() }}</p>

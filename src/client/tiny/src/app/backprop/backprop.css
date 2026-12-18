@@ -1,0 +1,11 @@
+.stage-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.25rem; }
+.stage-list .btn { text-align: left; width: 100%; }
+.stage-list .btn.active { font-weight: 600; }
+.loss-table td, .loss-table th { white-space: nowrap; }
+.pos-on { outline: 2px solid var(--bs-primary); outline-offset: -2px; }
+.contained { max-width: 100%; overflow-x: auto; }
+.sign-pos { color: rgb(var(--llm-pos)); font-weight: 600; }
+.sign-neg { color: rgb(var(--llm-neg)); font-weight: 600; }
+.nudge-grid { display: grid; grid-template-columns: max-content 1fr; gap: 0.15rem 1rem; }
+.nudge-grid dt { font-weight: 500; }
+.nudge-grid dd { margin: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }

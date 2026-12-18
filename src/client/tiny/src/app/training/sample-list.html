@@ -1,0 +1,14 @@
+@if (samples().at(-1); as latest) {
+  <p class="small mb-1" data-testid="sample-step">Latest sample, from the snapshot at step {{ latest.step }}:</p>
+  <pre class="sample-latest font-monospace" data-testid="latest-sample">{{ latest.text }}</pre>
+  <details open>
+    <summary>Samples of this run, one per snapshot ({{ samples().length }})</summary>
+    <ol class="sample-list font-monospace small list-unstyled">
+      @for (s of samples(); track s.step) {
+        <li><span class="sample-step">step {{ s.step }}</span> {{ s.text }}</li>
+      }
+    </ol>
+  </details>
+} @else {
+  <p class="small text-body-secondary mb-0">No sample yet. A sample is generated from the weights each time a snapshot is taken.</p>
+}

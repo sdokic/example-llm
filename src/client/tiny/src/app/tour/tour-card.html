@@ -1,0 +1,68 @@
+@if (tour.error(); as message) {
+  <div class="tour-error alert alert-warning d-flex align-items-start gap-2" role="alert">
+    <span class="flex-grow-1">{{ message }}</span>
+    <button type="button" class="btn-close" aria-label="Dismiss" (click)="tour.dismiss()"></button>
+  </div>
+}
+
+@if (tour.active() && !tour.starting() && tour.context()) {
+  <section class="tour-card card shadow" role="region" aria-labelledby="tour-heading" data-testid="tour-card">
+    <div class="card-body">
+      <p class="small text-body-secondary mb-1" data-testid="tour-progress">
+        Step {{ tour.stepIndex() + 1 }} of {{ tour.steps.length }}
+      </p>
+      <h2 class="h6 card-title" id="tour-heading" tabindex="-1" #heading>{{ tour.step().title }}</h2>
+      <p class="card-text mb-2" data-testid="tour-text">{{ tour.stepText() }}</p>
+      @if (tour.step().anchor) {
+        <p class="small text-body-secondary mb-2">
+          @if (tour.targetMissing()) {
+            Highlighted element: {{ tour.step().target }} could not be shown right now.
+          } @else {
+            Highlighted: {{ tour.step().target }}.
+          }
+        </p>
+      }
+      @if (tour.stepIndex() === tour.steps.length - 1) {
+        <p class="mb-2 d-flex flex-wrap gap-2 align-items-center">
+          <span class="small">Try next:</span>
+          <button type="button" class="btn btn-sm btn-outline-primary" (click)="tour.finishTo('experiments')">Experiments</button>
+          <button type="button" class="btn btn-sm btn-outline-primary" (click)="tour.finishTo('generate')">Generate</button>
+          <button type="button" class="btn btn-sm btn-outline-primary" (click)="tour.finishTo('training')">Training</button>
+        </p>
+      }
+      <div class="d-flex flex-wrap gap-2 align-items-center">
+        <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="tour.stepIndex() === 0" (click)="tour.back()">
+          Back
+        </button>
+        @if (tour.stepIndex() < tour.steps.length - 1) {
+          <button type="button" class="btn btn-sm btn-primary" (click)="tour.next()">Next</button>
+        } @else {
+          <button type="button" class="btn btn-sm btn-primary" (click)="tour.close('finished')">Finish</button>
+        }
+        <button type="button" class="btn btn-sm btn-link ms-auto" (click)="tour.close('skipped')">Skip</button>
+      </div>
+      <details class="mt-2 small">
+        <summary>All steps</summary>
+        <ol class="list-unstyled mb-0 mt-1">
+          @for (s of tour.steps; track s.id; let i = $index) {
+            <li>
+              <button
+                type="button"
+                class="btn btn-sm btn-link p-0 text-start"
+                [attr.aria-current]="tour.stepIndex() === i ? 'step' : null"
+                [class.fw-bold]="tour.stepIndex() === i"
+                (click)="tour.goTo(i)"
+              >
+                {{ i + 1 }}. {{ s.title }}
+              </button>
+            </li>
+          }
+        </ol>
+      </details>
+      <div class="visually-hidden" role="status" aria-live="polite" aria-atomic="true">
+        Step {{ tour.stepIndex() + 1 }} of {{ tour.steps.length }}: {{ tour.step().title }}. {{ tour.stepText() }}
+        Highlighted: {{ tour.step().target }}.
+      </div>
+    </div>
+  </section>
+}

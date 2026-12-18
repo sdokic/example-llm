@@ -1,0 +1,162 @@
+@if (explanation(); as e) {
+<div class="card card-body mt-3" data-testid="score-explain" role="region" [attr.aria-labelledby]="'score-title'">
+   <h3 id="score-title" class="h6">
+      Scaled dot-product attention scores: Head {{ e.head }}, reading [ <span class="text-accent">{{ rowLabel() }}{{
+         e.row }}</span> ] looking at
+      [ <span class="text-accent">{{ colLabel() }}{{ e.col }}</span> ]
+   </h3>
+
+   @if (e.masked) {
+   <p class="mb-0" data-testid="score-masked">
+      This cell is masked. Position {{ e.col }} comes after position {{ e.row }}, and a character may only look at
+      itself and what came before. The causal mask removes this score before softmax, so its weight is exactly 0 and no
+      calculation
+      is shown.
+   </p>
+   } @else {
+   <app-math [formula]="scoreFormula()" [display]="true" />
+   <p class="small mb-2">
+      <span class="text-accent font-monospace" style=" font-size:1.35rem;font-weight:bold;">Q</span> &nbsp; is the query
+      of the reading character, <span class="text-accent font-monospace" style="  font-size:1.35rem;font-weight:bold;">K</span>
+      &nbsp;is the
+      key of the character looked at, and <span
+         class="text-accent font-monospace" style=" font-size:1.35rem;font-weight:bold;">{{ e.headSize }}</span>
+      is the number of
+      numbers per head.
+   </p>
+   <dl class="score-vectors small tabular mb-2">
+      <dt>Q [ <span class="text-accent">{{ rowLabel() }}{{ e.row }}</span> ]</dt>
+      <dd class="mb-0" data-testid="score-q">[{{ qList() }}]</dd>
+      <dt>K [ <span class="text-accent">{{ colLabel() }}{{ e.col }}</span> ]</dt>
+      <dd class="mb-0" data-testid="score-k">[{{ kList() }}]</dd>
+   </dl>
+   <div class="d-flex flex-column flex-md-row align-items-md-start column-gap-4">
+      <div class="table-responsive flex-shrink-0">
+         <table class="table table-sm tabular score-table mb-2" data-testid="score-terms"
+            aria-describedby="score-terms-hint">
+            <thead>
+               <tr class="text-size-110">
+                  <th scope="col">Index</th>
+                  <th class="text-end" scope="col">Q</th>
+                  <th class="text-end" scope="col">K</th>
+                  <th class="text-end" scope="col">Q &times; K</th>
+               </tr>
+            </thead>
+            <tbody>
+               @for (t of e.terms; track $index) {
+               <tr>
+                  <th scope="row">{{ $index }}</th>
+                  <td class="text-end" [attr.title]="t.q">{{ f(t.q) }}</td>
+                  <td class="text-end" [attr.title]="t.k">{{ f(t.k) }}</td>
+                  <td class="text-end" [attr.title]="t.product">{{ f(t.product) }}</td>
+               </tr>
+               }
+            </tbody>
+            <tfoot>
+               <tr>
+                  <th scope="row" colspan="3" class="text-warning-emphasis">Sum</th>
+                  <td class="text-end text-warning-emphasis" data-testid="score-terms-sum" [attr.title]="e.dot">{{
+                     f(e.dot) }}</td>
+               </tr>
+            </tfoot>
+         </table>
+      </div>
+      <div data-testid="score-result">
+         <p id="score-terms-hint" class="small1 text-body-secondary mb-2">
+            <span>
+               Multiply the numbers at the same index, then add the products.
+            </span>
+         </p>
+         <ol class="small tabular mb-2 font-monospace text-size-130 text-body-secondary">
+            <li data-testid="score-dot">Sum of the products (Q &middot; K) = {{ f(e.dot) }}</li>
+            <li data-testid="score-scale">Divide by &radic;{{ e.headSize }} = {{ short(e.divisor) }}</li>
+            <li data-testid="score-scale">{{ f(e.dot) }} /
+               {{ short(e.divisor) }} = <strong [attr.title]="e.scaled" class="text-highlight">{{ f(e.scaled) }}</strong>
+            </li>
+         </ol>
+         @if (!e.matches) {
+         <p class="small text-danger mb-0" role="alert" data-testid="score-check">
+            Warning: the model's score is {{ f(e.traceScore) }} but this calculation gives {{ f(e.scaled) }}. They
+            differ by more than {{ tolerance }}.
+         </p>
+         }
+      </div>
+   </div>
+
+   @if (e.softmax; as s) {
+   <div class="mt-4" data-testid="score-softmax">
+      <h4 class="h5 mb-0 text-accent">From Raw Scores to Weights (
+         <span class="fw-bold text-accent font-monospace" style=" font-size: 1rem; ">Softmax</span>)
+      </h4>
+      <p class="small mt-2 mb-1">
+         Softmax turns the visible scores of row
+         <span class="text-accent text-size-17px fw-bold">[ {{ rowLabel() }}{{ e.row }} ]</span> into weights that add
+         up to
+         1.000.
+      </p>
+      <div class="d-flex flex-column flex-md-row align-items-md-start column-gap-4">
+         <div class="table-responsive flex-shrink-0">
+            <table class="table table-sm tabular score-table mb-1">
+               <thead>
+                  <tr class="text-size-110">
+                     <th scope="col">Attends to</th>
+                     <th class="text-end" scope="col">Score</th>
+                     <th class="text-end" scope="col">e<sup class="text-body">(score &minus; max)</sup></th>
+                     <th class="text-end" scope="col">Weight</th>
+                  </tr>
+               </thead>
+               <tbody>
+                  @for (v of s.scores; track $index) {
+                  <tr [class.table-active]="$index === e.col">
+                     <th scope="row">{{ labels()[$index] }}{{ $index }}</th>
+                     <td class="text-end">{{ f(v) }}</td>
+                     <td class="text-end">{{ f(s.exps[$index]) }}</td>
+                     <td class="text-end" [class.fw-bold]="$index === e.col" [attr.title]="s.exps[$index] / s.sum">{{
+                        f(s.exps[$index] / s.sum) }}</td>
+                  </tr>
+                  }
+               </tbody>
+               <tfoot>
+                  <tr>
+                     <th scope="row" colspan="2" class="text-warning-emphasis">Sum</th>
+                     <td class="text-end text-warning-emphasis" data-testid="score-exps-sum" [attr.title]="s.sum">{{
+                        f(s.sum) }}</td>
+                     <td class="text-end text-warning-emphasis" data-testid="score-weights-sum">{{
+                        f(weightSum(s.exps, s.sum)) }}</td>
+                  </tr>
+               </tfoot>
+            </table>
+         </div>
+         <div class="small tabular" data-testid="score-example">
+            <p id="score-terms-hint" class="text-body-secondary mb-2 text-size-105">
+               Example for the selected cell:
+               <span class="text-size-120">[ <span class="text-accent">{{ rowLabel() }}{{ e.row }}</span> ]</span>
+               looking at
+               <span class="text-size-120">[ <span class="text-accent">{{ colLabel() }}{{ e.col }}</span> ]</span>.
+            </p>
+
+            <ol class="mb-2">
+               <li>Subtract the largest score: {{ f(s.scores[e.col]) }} &minus; ({{ f(s.max) }}) =
+                  {{ f(s.scores[e.col] - s.max) }}</li>
+               <li>Take exp: exp({{ f(s.scores[e.col] - s.max) }}) = {{ f(s.exps[e.col]) }}</li>
+               <li>Add the exp values of the row:
+                  @for (x of s.exps; track $index) {
+                  {{ $first ? '' : '+ ' }}{{ f(x) }}
+                  }
+                  = {{ f(s.sum) }}</li>
+               <li data-testid="score-weight">
+                  Weight = {{ f(s.exps[e.col]) }} / {{ f(s.sum) }} = <strong>{{ f(s.weight) }}</strong>
+                  @if (!s.matches) {
+                  (the Weights view shows {{ f(s.traceWeight) }}: they differ by more than {{ tolerance }}).
+                  }
+               </li>
+            </ol>
+            <p class="text-body-secondary mb-0">Shown values are rounded, so the last digit can differ.</p>
+         </div>
+      </div>
+   </div>
+   }
+   }
+   <p class="visually-hidden" aria-live="polite" data-testid="score-live">{{ live() }}</p>
+</div>
+}

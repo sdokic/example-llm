@@ -1,0 +1,224 @@
+<section aria-labelledby="gen-title">
+  <div class="position-relative d-flex align-items-center gap-2 mb-2">
+    <h2 id="gen-title" class="h5 mb-0">Generate</h2>
+    @if (presets().length > 0) {
+      <app-info-tip label="Generate presets">
+        @for (p of presets(); track p.id) {
+          <div><strong>{{ p.name }}:</strong> {{ p.description }}</div>
+        }
+        <div class="mt-1">A preset only fills in the settings. It does not start anything, and you can change any value afterwards.</div>
+      </app-info-tip>
+    }
+  </div>
+  <p class="small text-body-secondary">
+    Continues the text above, one token at a time. The same settings and seed give the same text.
+  </p>
+
+  @if (presets().length > 0) {
+    <div class="mb-3" role="group" aria-label="Settings presets">
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        @for (p of presets(); track p.id) {
+          <button type="button" class="btn btn-outline-primary" [disabled]="running()"
+            [attr.aria-pressed]="presetName() === p.name" [class.active]="presetName() === p.name"
+            [attr.aria-describedby]="'g-preset-' + p.id" (click)="applyPreset(p.id)">
+            {{ p.name }}
+          </button>
+        }
+        <button type="button" class="btn btn-link btn-sm" [disabled]="running()" (click)="restoreDefaults()">
+          Restore defaults
+        </button>
+        <span class="small" data-testid="preset-name">Preset: <strong>{{ presetName() }}</strong></span>
+      </div>
+      <ul class="visually-hidden">
+        @for (p of presets(); track p.id) {
+          <li [id]="'g-preset-' + p.id"><strong>{{ p.name }}:</strong> {{ p.description }}</li>
+        }
+      </ul>
+    </div>
+  }
+
+  <form class="row g-2 mb-2" novalidate (submit)="$event.preventDefault(); start()">
+    <div class="col-6 position-relative">
+      <div class="d-flex align-items-center gap-2">
+        <label for="g-temperature" class="form-label small mb-0">Temperature</label>
+        <app-info-tip label="Temperature">Controls how random the choice is. Allowed: {{ limits()?.temperature?.min }} to {{ limits()?.temperature?.max }}. 0 always picks the most likely character; higher values give less likely characters a better chance.</app-info-tip>
+      </div>
+      <input id="g-temperature" type="number" class="form-control form-control-sm" step="0.1"
+        [attr.min]="limits()?.temperature?.min" [attr.max]="limits()?.temperature?.max"
+        [class.is-invalid]="messages().temperature" [attr.aria-invalid]="messages().temperature ? 'true' : null"
+        aria-describedby="g-temperature-error" name="temperature" [disabled]="running()"
+        [ngModel]="temperature()" (ngModelChange)="temperature.set($event)" (blur)="touch('temperature')" />
+      <div id="g-temperature-error" class="invalid-feedback d-block" data-testid="error-temperature">{{ messages().temperature }}</div>
+    </div>
+    <div class="col-6 position-relative">
+      <div class="d-flex align-items-center gap-2">
+        <label for="g-steps" class="form-label small mb-0">Steps</label>
+        <app-info-tip label="Steps">How many characters to add, one per step. Allowed: {{ limits()?.steps?.min }} to {{ limits()?.steps?.max }}. Each step is one entry in the timeline.</app-info-tip>
+      </div>
+      <input id="g-steps" type="number" class="form-control form-control-sm" step="1"
+        [attr.min]="limits()?.steps?.min" [attr.max]="limits()?.steps?.max"
+        [class.is-invalid]="messages().steps" [attr.aria-invalid]="messages().steps ? 'true' : null"
+        aria-describedby="g-steps-error" name="steps" [disabled]="running()"
+        [ngModel]="steps()" (ngModelChange)="steps.set($event)" (blur)="touch('steps')" />
+      <div id="g-steps-error" class="invalid-feedback d-block" data-testid="error-steps">{{ messages().steps }}</div>
+    </div>
+    <div class="col-12">
+      <details class="border rounded p-2" data-testid="advanced-settings" [open]="advancedOpen()">
+        <summary class="fw-semibold" (click)="$event.preventDefault(); advancedOpen.set(!advancedOpen())">
+          Advanced settings
+          <span class="d-block small fw-normal text-body-secondary" data-testid="advanced-summary">
+            Seed {{ seed() ?? 'default' }} · Top-k {{ topK() ?? 'all' }}
+            @if (messages().seed || messages().topK) { <span class="text-danger">— check settings</span> }
+          </span>
+        </summary>
+        <div class="row g-2 mt-1">
+          <div class="col-6 position-relative">
+            <div class="d-flex align-items-center gap-2">
+              <label for="g-topK" class="form-label small mb-0">Top-k (empty = all)</label>
+              <app-info-tip label="Top-k">Keeps only the k most likely characters and drops the rest before choosing. Leave empty to allow all of them. Allowed: {{ limits()?.topK?.min }} to {{ limits()?.topK?.max }}. 1 is the same as always picking the most likely.</app-info-tip>
+            </div>
+            <input id="g-topK" type="number" class="form-control form-control-sm" step="1"
+              [attr.min]="limits()?.topK?.min" [attr.max]="limits()?.topK?.max"
+              [class.is-invalid]="messages().topK" [attr.aria-invalid]="messages().topK ? 'true' : null"
+              aria-describedby="g-topK-error" name="topK" [disabled]="running()"
+              [ngModel]="topK()" (ngModelChange)="topK.set($event)" (blur)="touch('topK')" />
+            <div id="g-topK-error" class="invalid-feedback d-block" data-testid="error-topK">{{ messages().topK }}</div>
+          </div>
+          <div class="col-6 position-relative">
+            <div class="d-flex align-items-center gap-2">
+              <label for="g-seed" class="form-label small mb-0">Seed</label>
+              <app-info-tip label="Seed">The starting point for the random choices. The same seed, prompt, settings and model give the same text. Any whole number is accepted.</app-info-tip>
+            </div>
+            <input id="g-seed" type="number" class="form-control form-control-sm" step="1"
+              [class.is-invalid]="messages().seed" [attr.aria-invalid]="messages().seed ? 'true' : null"
+              aria-describedby="g-seed-error" name="seed" [disabled]="running()"
+              [ngModel]="seed()" (ngModelChange)="seed.set($event)" (blur)="touch('seed')" />
+            <div id="g-seed-error" class="invalid-feedback d-block" data-testid="error-seed">{{ messages().seed }}</div>
+          </div>
+        </div>
+      </details>
+    </div>
+    <div class="col-12">
+      @if (messages().prompt; as promptMessage) {
+        <p id="g-prompt-error" class="small text-danger mb-1" data-testid="error-prompt">Text above: {{ promptMessage }}</p>
+      }
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <button type="submit" class="btn btn-primary" [disabled]="running() || limits() === null"
+          aria-describedby="g-reason">Generate</button>
+        <button type="button" class="btn btn-outline-secondary btn-sm" [disabled]="!running()" (click)="cancel()">
+          Cancel
+        </button>
+        <span id="g-reason" class="small text-danger" data-testid="reason">{{ reason() }}</span>
+      </div>
+    </div>
+  </form>
+  @if (error(); as message) {
+    <div class="alert alert-danger py-2" role="alert">{{ message }}</div>
+  }
+  @if (summary().length > 0) {
+    <div class="alert alert-danger py-2" role="alert" data-testid="summary">
+      <ul class="mb-0 ps-3">
+        @for (m of summary(); track m) {
+          <li>{{ m }}</li>
+        }
+      </ul>
+    </div>
+  }
+  <div class="visually-hidden" role="status" aria-live="polite" aria-atomic="true" data-testid="announcement">{{ announcement() }}</div>
+  @if (run(); as r) {
+    <section class="border rounded p-3 mb-3" aria-labelledby="g-output-title" data-testid="output-region">
+      <h3 id="g-output-title" class="h6">Generated text</h3>
+      <div class="mb-1" data-testid="run">
+        <div class="d-flex flex-wrap align-items-center gap-2 small">
+          <strong data-testid="status">{{ statusText() }}</strong>
+          <span class="text-body-secondary">
+            Prompt “{{ r.prompt }}”, temperature {{ r.settings.temperature }}, top-k {{ r.settings.topK ?? 'all' }},
+            seed {{ r.settings.seed }}, {{ r.total }} steps
+          </span>
+        </div>
+        <div class="progress my-1 progress-thin" role="progressbar" aria-label="Generation progress"
+          [attr.aria-valuenow]="r.received" aria-valuemin="0" [attr.aria-valuemax]="r.total"
+          [attr.aria-valuetext]="statusText()">
+          <div class="progress-bar" [class.bg-danger]="r.status === 'failed'" [class.bg-secondary]="r.status === 'cancelled'"
+            [style.width.%]="r.total > 0 ? (100 * r.received) / r.total : 0"></div>
+        </div>
+      </div>
+      @if (r.failure; as why) {
+        <div class="alert alert-danger py-2" role="alert" data-testid="failure">
+          {{ why }} {{ r.received > 0 ? 'The text that arrived is kept below.' : '' }}
+        </div>
+      }
+      <p class="font-monospace generated mb-1" data-testid="output">
+        <span>{{ r.prompt }}</span><mark class="generated-text">{{ r.continuation }}</mark>
+      </p>
+      @if (terminal()) {
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+          <button type="button" class="btn btn-outline-secondary btn-sm" [disabled]="!canReuse()" (click)="copy()">
+            Copy full text
+          </button>
+          <button id="g-reuse" type="button" class="btn btn-outline-secondary btn-sm" [disabled]="!canReuse()"
+            (click)="reuse()">
+            Use as prompt
+          </button>
+          @if (runFeedback(); as f) {
+            <span class="small" [class.text-danger]="f.problem" data-testid="feedback">{{ f.message }}</span>
+          }
+        </div>
+        @if (manualCopy()) {
+          <label for="g-manual" class="form-label small mb-0">Full text (select and copy)</label>
+          <textarea id="g-manual" class="form-control form-control-sm font-monospace mb-1" rows="2" readonly
+            [value]="fullText()"></textarea>
+        }
+        @if (preview(); as p) {
+          @if (p.runId === r.id) {
+            <div class="border rounded p-2 mb-1" role="group" aria-labelledby="g-preview-title" data-testid="preview">
+              <p id="g-preview-title" class="small fw-semibold mb-1">Use the end of the result as the prompt</p>
+              <p class="small mb-1">
+                The prompt can hold {{ contextLength() }} characters but the result has {{ fullText().length }}.
+                The first {{ previewPlan().omitted }} are left out. The new prompt would be:
+              </p>
+              <p class="font-monospace generated mb-2" data-testid="preview-text">{{ previewPlan().text }}</p>
+              <div class="d-flex flex-wrap gap-2">
+                <button id="g-preview-apply" type="button" class="btn btn-primary btn-sm" (click)="applyPreview()">
+                  Apply
+                </button>
+                <button type="button" class="btn btn-outline-secondary btn-sm" (click)="cancelPreview()">
+                  Cancel preview
+                </button>
+              </div>
+            </div>
+          }
+        }
+      }
+    </section>
+    @if (segments(); as s) {
+      <div class="small mb-2" data-testid="context-explanation">
+        <p class="mb-1">
+          The model reads at most {{ contextLength() }} characters at a time. The newest character (step {{ r.received }})
+          was chosen from {{ s.window.length === 1 ? '1 character' : s.window.length + ' characters' }} of context, shown
+          highlighted in the text below.
+          @if (s.outside.length > 0) {
+            The {{ s.outside.length }} earlier {{ s.outside.length === 1 ? 'character is' : 'characters are' }}
+            struck through: the window has moved past {{ s.outside.length === 1 ? 'it' : 'them' }}.
+          } @else {
+            All the text so far fits in the window.
+          }
+        </p>
+        <p class="font-monospace generated mb-0" data-testid="context-text">
+          <span class="ctx-out">{{ s.outside }}</span><span class="ctx-in">{{ s.window }}</span><span class="ctx-new">{{ s.latest }}</span>
+        </p>
+        <p class="text-body-secondary mb-0">
+          <span class="ctx-key ctx-in">input</span> <span class="ctx-key ctx-new">newest character (output)</span>
+          @if (s.outside.length > 0) {
+            <span class="ctx-key ctx-out">no longer read</span>
+          }
+        </p>
+      </div>
+    }
+    <!-- Keyed by run, so a new run starts with no selection and no page position. -->
+    @for (runId of [r.id]; track runId) {
+      <app-generation-timeline [steps]="r.steps" [settings]="r.settings" [prompt]="r.prompt"
+        [vocabulary]="vocabulary()" [limit]="contextLength()" (showInPipeline)="showInPipeline($event)" />
+    }
+  }
+</section>

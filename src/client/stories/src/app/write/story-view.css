@@ -1,0 +1,71 @@
+/* The story box keeps a fixed height range and scrolls inside itself, so the page does not jump while tokens arrive. */
+.story-scroll {
+  min-height: 8rem;
+  max-height: 24rem;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.part {
+  padding: 0.5rem 0.75rem;
+  margin-bottom: 0.5rem;
+}
+
+/* Two cues besides color: a text label and a border style (dashed for the prompt, solid and thick for the model). */
+.part-prompt {
+  border-left: 4px dashed var(--st-prompt-border);
+}
+
+.part-story {
+  border-left: 4px solid var(--st-story-border);
+  font-weight: 500;
+}
+
+.part-label {
+  display: block;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--bs-secondary-color);
+  font-weight: 400;
+}
+
+.preview-text {
+  white-space: pre-wrap;
+  max-height: 8rem;
+  overflow-y: auto;
+}
+
+/* A copied passage: underlined (not only colored), with words for screen readers around it. */
+.copied {
+  background: transparent;
+  color: inherit;
+  padding: 0;
+  text-decoration: underline wavy;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+
+.copied::before,
+.copied::after {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.copied::before {
+  content: ' [copied from the training data: ';
+}
+
+.copied::after {
+  content: '] ';
+}
+
+.copy-quote {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

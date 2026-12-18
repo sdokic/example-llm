@@ -1,0 +1,817 @@
+/* Instructional colors are separate from the signed model-value scale. */
+:root {
+   --llm-accent: #934000;
+   --llm-secondary-accent: #7030a0;
+   --llm-highlight: #695000;
+}
+[data-bs-theme='dark'] {
+   --llm-accent: #ffb366;
+   --llm-secondary-accent: #d7a7ff;
+   --llm-highlight: #ffe080;
+   --llm-token-selected: #ffe0b2;
+}
+
+/* Model colors: negative is blue, positive is orange. Values are "R G B" triplets so alpha can vary. */
+:root {
+   --llm-neg: 33 102 172;
+   --llm-pos: 214 96 8;
+}
+
+[data-bs-theme='dark'] {
+   --llm-neg: 96 165 235;
+   --llm-pos: 255 160 70;
+}
+
+/* Experiments: baseline vs modified probabilities */
+.cmp-key {
+   display: inline-block;
+   width: 0.8em;
+   height: 0.8em;
+   margin-right: 0.3em;
+   border-radius: 2px;
+}
+
+.cmp-base {
+   background: var(--bs-secondary-color);
+}
+
+.cmp-mod {
+   background: rgb(var(--llm-pos));
+}
+
+.cmp-diff {
+   width: 4.6rem;
+   font-size: 0.8rem;
+}
+
+.diff-up {
+   color: rgb(var(--llm-pos));
+   font-weight: 600;
+}
+
+.diff-down {
+   color: rgb(var(--llm-neg));
+   font-weight: 600;
+}
+
+.attn-ablated {
+   background: var(--bs-secondary-bg);
+}
+
+/* Attention heatmaps */
+:root {
+   --llm-mask: 134 142 150;
+}
+
+[data-bs-theme='dark'] {
+   --llm-mask: 108 117 125;
+}
+
+body {
+   overflow-x: hidden;
+}
+
+.attn-scroll {
+   overflow-x: auto;
+}
+
+.attn-svg {
+   display: block;
+   width: 100%;
+   /* min-width is set inline to the viewBox width, so SVG text never renders below its 11px size */
+   height: auto;
+}
+
+.attn-bg {
+   fill: var(--bs-secondary-bg);
+   /* always-visible cell edge so every position is perceivable, even for near-zero values */
+   stroke: rgb(var(--llm-mask));
+   stroke-width: 1;
+}
+
+.attn-neg-mark {
+   stroke: var(--bs-body-bg);
+   stroke-opacity: 0.85;
+}
+
+.attn-cell {
+   cursor: pointer;
+   stroke: transparent;
+   stroke-width: 1;
+}
+
+.attn-cell.pos {
+   fill: rgb(var(--llm-pos));
+}
+
+.attn-cell.neg {
+   fill: rgb(var(--llm-neg));
+}
+
+.attn-cell:focus-visible {
+   outline: none;
+   stroke: var(--bs-body-color);
+   stroke-width: 2;
+}
+
+.attn-hatch {
+   stroke: rgb(var(--llm-mask) / 0.55);
+}
+
+.attn-axis {
+   font-size: 11px;
+   fill: var(--bs-body-color);
+   font-family: var(--bs-font-monospace);
+}
+
+.attn-axis-selected {
+   font-weight: 700;
+}
+
+.attn-pos {
+   font-size: 11px;
+}
+
+.attn-row-outline {
+   stroke: var(--bs-primary);
+   stroke-width: 1.5;
+}
+
+.attn-table th,
+.attn-table td {
+   white-space: nowrap;
+}
+
+/* From medium screens up, the table takes only the width its values need. */
+@media (min-width: 768px) {
+   .attn-table {
+      width: auto;
+      font-size: 0.875rem;
+   }
+
+   .attn-table th,
+   .attn-table td {
+      min-width: 4rem;
+      padding-inline: 0.5rem;
+      text-align: right;
+   }
+
+   .attn-table th:first-child {
+      text-align: left;
+   }
+
+   .attn-table button {
+      font-size: inherit;
+   }
+
+   .score-table {
+      /* Same width for both tables, so the text beside them starts at the same place. */
+      width: 26rem;
+      font-size: 0.875rem;
+   }
+
+   .score-table th,
+   .score-table td {
+      min-width: 6rem;
+      padding-inline: 0.5rem;
+   }
+}
+
+/* Each vector sits right next to its name. */
+.score-vectors {
+   display: grid;
+   grid-template-columns: max-content 1fr;
+   gap: 0.25rem 1rem;
+}
+
+.tabular {
+   font-variant-numeric: tabular-nums;
+}
+
+.legend::before {
+   content: '';
+   display: inline-block;
+   width: 0.7em;
+   height: 0.7em;
+   margin-right: 0.25em;
+   border-radius: 2px;
+}
+
+.legend.neg::before {
+   background: repeating-linear-gradient(-45deg, rgb(var(--llm-neg)) 0 2px, var(--bs-body-bg) 2px 3px);
+}
+
+.legend.pos::before {
+   background: rgb(var(--llm-pos));
+}
+
+/* Value cells in the pipeline view */
+.cell {
+   display: flex;
+   flex-direction: column;
+   align-items: center;
+   min-width: 3.6rem;
+   padding: 0.15rem 0.3rem;
+   border: 1px solid var(--bs-border-color);
+   border-radius: 0.25rem;
+   font-size: 0.75rem;
+   font-variant-numeric: tabular-nums;
+}
+
+.cell.neg {
+   background: rgb(var(--llm-neg) / var(--a));
+}
+
+.cell.pos {
+   background: rgb(var(--llm-pos) / var(--a));
+}
+
+/* The :focus selector outranks Bootstrap's rule that removes the outline of a mouse-clicked button. */
+.cell-button[aria-pressed='true'],
+.cell-button[aria-pressed='true']:focus {
+   font-weight: 700;
+   text-decoration: underline;
+   outline: 3px solid var(--bs-body-color);
+   outline-offset: 1px;
+}
+
+/* With a value selected, the rest of its row steps back. */
+ul:has(> li > .cell-button[aria-pressed='true']) .cell-button[aria-pressed='false']:not(:hover, :focus-visible) {
+   opacity: 0.45;
+}
+
+.cell-label {
+   font-weight: 700;
+   opacity: 1;
+}
+
+/* Probability bars */
+.prob-label {
+   width: 1.5rem;
+   font-family: var(--bs-font-monospace);
+}
+
+.prob-track {
+   height: 0.9rem;
+   border-radius: 2px;
+   background: var(--bs-secondary-bg);
+}
+
+.prob-bar {
+   display: block;
+   height: 100%;
+   border-radius: 2px;
+   background: rgb(var(--llm-pos));
+}
+
+.prob-value {
+   width: 4.2rem;
+   font-size: 0.8rem;
+}
+
+.prob-row {
+   border-radius: 0.25rem;
+}
+
+.generated {
+   white-space: pre-wrap;
+   overflow-wrap: anywhere;
+}
+
+.generated-text {
+   background: rgb(var(--llm-pos) / 0.25);
+   color: inherit;
+   padding: 0;
+}
+
+.ctx-out {
+   text-decoration: line-through;
+   opacity: 0.6;
+}
+
+.ctx-in {
+   background: rgb(var(--llm-pos) / 0.25);
+}
+
+.ctx-new {
+   font-weight: 700;
+   text-decoration: underline;
+   text-underline-offset: 0.2em;
+}
+
+.ctx-key {
+   padding: 0 0.25rem;
+   border-radius: 0.2rem;
+}
+
+.token {
+   font-family: var(--bs-font-monospace);
+}
+
+:focus-visible {
+   outline: 2px solid var(--bs-primary);
+   outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+   * {
+      transition: none !important;
+      animation: none !important;
+   }
+}
+
+/* Training: loss curve and samples */
+.loss-svg {
+   display: block;
+   width: 100%;
+   height: auto;
+   max-width: 560px;
+}
+
+.loss-grid {
+   stroke: var(--bs-border-color);
+   stroke-width: 1;
+}
+
+.loss-frame {
+   stroke: var(--bs-secondary-color);
+   stroke-width: 1;
+}
+
+.loss-scroll {
+   overflow-x: auto;
+}
+
+.loss-axis {
+   font-size: 11px;
+   fill: var(--bs-body-color);
+}
+
+.loss-train,
+.loss-val,
+.loss-ref {
+   fill: none;
+   stroke-width: 2;
+   stroke-linejoin: round;
+}
+
+.loss-train {
+   stroke: rgb(var(--llm-neg));
+}
+
+.loss-val {
+   stroke: rgb(var(--llm-pos));
+   stroke-dasharray: 7 4;
+}
+
+.loss-ref {
+   stroke: var(--bs-secondary-color);
+   stroke-width: 1.5;
+   stroke-dasharray: 1 4;
+   stroke-linecap: round;
+}
+
+.loss-train-mark {
+   fill: rgb(var(--llm-neg));
+}
+
+.loss-val-mark {
+   fill: rgb(var(--llm-pos));
+}
+
+.loss-key {
+   width: 1.8rem;
+   height: 0.7rem;
+   vertical-align: middle;
+   margin-right: 0.2rem;
+}
+
+.loss-table,
+.sample-list {
+   max-height: 14rem;
+   overflow: auto;
+}
+
+.sample-latest {
+   white-space: pre-wrap;
+   overflow-wrap: anywhere;
+   background: var(--bs-secondary-bg);
+   padding: 0.5rem;
+   border-radius: 0.25rem;
+   margin-bottom: 0.5rem;
+}
+
+.sample-step {
+   color: var(--bs-secondary-color);
+   margin-right: 0.5rem;
+}
+
+/* Keep focused controls and anchors out from under the sticky prompt area. */
+html {
+   scroll-padding-top: 9rem;
+}
+
+.token-row {
+   overflow-x: auto;
+}
+
+/* Character stands out; the index is secondary. */
+.token-row .token {
+   display: inline-flex;
+   flex-direction: column;
+   align-items: center;
+   justify-content: center;
+   line-height: 1.1;
+   min-width: 3rem;
+   min-height: 3.5rem;
+}
+
+.token-row .token-char {
+   font-size: 1.35rem;
+   font-weight: 600;
+}
+
+[data-bs-theme='dark'] .token-row .token-char {
+   color: var(--llm-accent);
+}
+
+/* A lighter orange keeps the large selected character readable on its blue button. */
+[data-bs-theme='dark'] .token-row .token[aria-pressed='true'] .token-char {
+   color: var(--llm-token-selected);
+}
+
+.token-row .token-pos {
+   font-size: 0.85rem;
+   opacity: 0.75;
+}
+
+.token-row .token.btn-primary .token-pos {
+   color: #fff;
+   opacity: 1;
+}
+
+/* Token metadata distinguishes position from vocabulary ID. */
+.token-row .token { gap: 0.15rem; min-width: 3.75rem; min-height: 4.5rem; }
+.token-row .token-id { font-size: 0.75rem; }
+.token-row .token[aria-pressed='true'] { outline: 2px solid var(--bs-body-color); outline-offset: -3px; }
+.token-row .token[aria-pressed='true'] .token-char { text-decoration: underline; }
+@media (forced-colors: active) {
+   :root, [data-bs-theme='dark'] {
+      --llm-accent: CanvasText;
+      --llm-secondary-accent: CanvasText;
+      --llm-highlight: CanvasText;
+   }
+   .row-selected > * { outline: 1px solid Highlight; }
+}
+
+/* Bootstrap Icons: only the glyphs the app uses, so the full 2,000-glyph stylesheet is not bundled. */
+@font-face {
+   font-display: block;
+   font-family: "bootstrap-icons";
+   src: url("../node_modules/bootstrap-icons/font/fonts/bootstrap-icons.woff2") format("woff2");
+}
+
+.bi::before {
+   display: inline-block;
+   font-family: "bootstrap-icons" !important;
+   font-style: normal;
+   font-weight: normal !important;
+   font-variant: normal;
+   line-height: 1;
+   vertical-align: -0.125em;
+   -webkit-font-smoothing: antialiased;
+}
+
+.bi-info-circle::before {
+   content: "\f431";
+}
+
+/* Generation timeline (case 018) */
+.tl-list {
+   max-height: 24rem;
+   overflow-y: auto;
+}
+
+.tl-entry {
+   border-bottom: 1px solid var(--bs-border-color);
+}
+
+.tl-selected {
+   background: rgb(var(--llm-neg) / 0.15);
+}
+
+.tl-button {
+   display: block;
+   width: 100%;
+   text-align: left;
+   background: none;
+   border: 0;
+   padding: 0.25rem 0.5rem;
+   color: inherit;
+}
+
+.tl-head {
+   display: flex;
+   gap: 0.75rem;
+   align-items: baseline;
+}
+
+.tl-chosen {
+   font-weight: 700;
+   text-decoration: underline;
+   text-underline-offset: 0.2em;
+}
+
+.tl-cands {
+   display: flex;
+   flex-wrap: wrap;
+   gap: 0.25rem 0.75rem;
+   font-size: 0.8rem;
+}
+
+.tl-cand {
+   display: inline-flex;
+   align-items: center;
+   gap: 0.25rem;
+}
+
+.tl-cand-chosen {
+   font-weight: 700;
+}
+
+.tl-cand-out {
+   opacity: 0.6;
+}
+
+.tl-bar {
+   width: 3rem;
+   height: 0.5rem;
+   border: 1px solid var(--bs-border-color);
+   display: inline-block;
+}
+
+.tl-fill {
+   display: block;
+   height: 100%;
+   background: rgb(var(--llm-pos));
+}
+
+@media (forced-colors: active) {
+   .tl-fill {
+      background: Highlight;
+   }
+}
+
+/* Guided tour (case 019). The card is docked at the bottom and never blocks the page; the target keeps clear of it. */
+.tour-card {
+   position: fixed;
+   z-index: 1050;
+   left: 0.5rem;
+   right: 0.5rem;
+   bottom: 0.5rem;
+   max-height: 45vh;
+   overflow-y: auto;
+   background: var(--bs-body-bg);
+   border: 2px solid var(--bs-primary);
+}
+
+@media (min-width: 768px) {
+   .tour-card {
+      left: auto;
+      width: 26rem;
+      right: 1rem;
+      bottom: 1rem;
+   }
+}
+
+.tour-error {
+   position: sticky;
+   top: 0.5rem;
+   z-index: 1040;
+}
+
+.tour-target {
+   outline: 3px solid var(--bs-primary);
+   outline-offset: 3px;
+   border-radius: 0.25rem;
+   scroll-margin-top: 9rem;
+   scroll-margin-bottom: 50vh;
+}
+
+@media (forced-colors: active) {
+   .tour-target {
+      outline-color: Highlight;
+   }
+
+   .tour-card {
+      border-color: CanvasText;
+   }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+   .tour-card,
+   .tour-target {
+      transition: none;
+      scroll-behavior: auto;
+   }
+}
+
+/* Case 021: forced colors (Windows High Contrast). Meaning stays in shape, dash and pattern; colors become system colors. */
+@media (forced-colors: active) {
+   .attn-bg {
+      fill: Canvas;
+      stroke: GrayText;
+   }
+
+   .attn-cell.pos,
+   .attn-cell.neg {
+      fill: CanvasText;
+   }
+
+   .attn-neg-mark {
+      stroke: Canvas;
+      stroke-opacity: 1;
+   }
+
+   .attn-hatch {
+      stroke: GrayText;
+   }
+
+   .attn-cell:focus-visible {
+      stroke: Highlight;
+   }
+
+   .attn-row-outline {
+      stroke: Highlight;
+      stroke-width: 2;
+   }
+
+   .attn-axis,
+   .loss-axis {
+      fill: CanvasText;
+   }
+
+   .loss-grid {
+      stroke: GrayText;
+   }
+
+   .loss-frame,
+   .loss-ref,
+   .loss-train,
+   .loss-val {
+      stroke: CanvasText;
+   }
+
+   .loss-train-mark,
+   .loss-val-mark {
+      fill: CanvasText;
+   }
+
+   .prob-track {
+      background: Canvas;
+      border: 1px solid CanvasText;
+   }
+
+   .prob-bar {
+      background: Highlight;
+   }
+
+   .legend.pos::before {
+      background: CanvasText;
+   }
+
+   .legend.neg::before {
+      background: repeating-linear-gradient(-45deg, CanvasText 0 2px, Canvas 2px 3px);
+   }
+}
+
+/* Concatenation diagram of the attention worked example. */
+.concat-heads {
+   display: grid;
+   grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+   gap: .5rem;
+}
+
+.value-cells {
+   display: grid;
+   grid-template-columns: repeat(4, minmax(0, 1fr));
+   gap: .375rem;
+}
+
+@media (min-width: 768px) {
+   .value-cells:not(.value-cells-head) {
+      grid-template-columns: repeat(8, minmax(0, 1fr));
+   }
+}
+
+.head-tint-0 {
+   background: rgba(13, 110, 253, .13);
+}
+
+.head-tint-1 {
+   background: rgba(147, 51, 234, .15);
+}
+
+.head-tint-0 .head-name {
+   color: var(--bs-primary-text-emphasis);
+}
+
+.head-tint-1 .head-name {
+   color: var(--bs-emphasis-color);
+}
+
+.text-accent { color: var(--llm-accent) !important; }
+.text-secondary-accent { color: var(--llm-secondary-accent) !important; }
+.text-highlight { color: var(--llm-highlight) !important; }
+.font-monospace, code { font-family: var(--bs-font-monospace); }
+h2, h3, h4 { line-height: 1.3; }
+code { color: var(--llm-accent); }
+
+.text-size-100 {
+   font-size: 1rem !important;
+}
+
+.text-size-110 {
+   font-size: 1.1rem !important;
+}
+
+.table-wide {
+   min-width: 26rem;
+}
+
+.table-wider {
+   min-width: 34rem;
+}
+
+/* Selected table rows use the shared accent and an underline as a non-color cue. */
+.row-selected>* {
+   color: var(--llm-accent) !important;
+   font-weight: 700;
+   text-decoration: underline;
+   text-underline-offset: 0.15em;
+}
+
+/* Result rows (Sum and the like) of the explanation tables are larger so the answer stands out. */
+.table tfoot tr.table-active.fw-bold {
+   font-size: 1.15rem;
+}
+
+.text-size-105 {
+   font-size: 1.05rem !important;
+}
+
+.text-size-120 {
+   font-size: 1.2rem !important;
+}
+
+.text-size-130 {
+   font-size: 1.3rem !important;
+}
+
+.text-size-140 {
+   font-size: 1.4rem !important;
+}
+
+.text-size-17px {
+   font-size: 17px !important;
+}
+
+.weight-500 {
+   font-weight: 500 !important;
+}
+
+.weight-600 {
+   font-weight: 600 !important;
+}
+
+.no-underline {
+   text-decoration: none !important;
+}
+
+.no-markers {
+   list-style-type: none !important;
+}
+
+.flex-column-18 {
+   flex: 1 1 18rem !important;
+}
+
+.min-w-0 {
+   min-width: 0 !important;
+}
+
+.progress-thin {
+   height: 0.5rem !important;
+}
+
+.scroll-box-20 {
+   max-height: 20rem !important;
+}
+
+/* Stage outputs share a font color; signed backgrounds still encode model values. */
+.cell-button { color: var(--bs-body-color); }
+.tensor-output figcaption { color: var(--llm-secondary-accent); }
+@media (forced-colors: active) {
+   .tensor-output figcaption { color: CanvasText; }
+}

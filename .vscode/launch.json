@@ -1,0 +1,27 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Debug Llm.Trainer: make-corpus",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "Build Llm.Trainer (Debug)",
+      "program": "${workspaceFolder}/src/llm/tiny/Llm.Trainer/bin/Debug/net10.0/Llm.Trainer.dll",
+      "args": ["make-corpus", "--seed", "42", "--out", "data/corpus.txt"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "stopAtEntry": false
+    },
+    {
+      "name": "Debug Llm.Trainer: train",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "Build Llm.Trainer (Debug)",
+      "program": "${workspaceFolder}/src/llm/tiny/Llm.Trainer/bin/Debug/net10.0/Llm.Trainer.dll",
+      "args": ["train", "--seed", "42", "--steps", "100", "--log-every", "10", "--corpus", "data/corpus.txt", "--out", "data/weights-debug.json"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "stopAtEntry": false
+    }
+  ]
+}

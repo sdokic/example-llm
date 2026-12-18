@@ -1,0 +1,150 @@
+<section aria-labelledby="attn-title" [attr.aria-busy]="store.forwardUpdating()">
+   <div class="d-flex align-items-center gap-2 mb-2">
+      <h2 id="attn-title" class="h5 mb-0">
+
+         @if (store.forwardUpdating()) {
+         <span class="badge text-bg-warning ms-2 align-middle">Updating...</span>
+         }
+      </h2>
+      <!-- <button type="button" class="btn btn-link link-secondary p-1 lh-1" data-testid="attn-help-toggle"
+         aria-label="How to read this" title="How to read this" aria-controls="attn-help"
+         [attr.aria-expanded]="helpOpen()" (click)="helpOpen.set(!helpOpen())">
+         <svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+            <path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16" />
+            <path d="M7 6.5h2V12H7z" />
+            <circle cx="8" cy="4.5" r="1.1" />
+         </svg>
+      </button> -->
+   </div>
+   <div id="attn-help" class="mb-3" [hidden]="!helpOpen()">
+      <p class="small mb-1">
+         <span class="fw-bold text-accent">Attention</span> lets each character look at the characters before it. The
+         character being read (the
+         query) asks which earlier characters (the keys) matter, and takes more information from those. This is how
+         the model uses context.
+         Without itevery character would be processed alone and could not see the rest of the text. The model
+         could only guess the next character from the current one, so its output would be much worse.
+      </p>
+   </div>
+
+   @if (store.forward()) {
+   <div [class.opacity-50]="store.forwardUpdating()" [attr.data-outdated]="store.forwardUpdating() ? '' : null">
+      <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+         <div class="btn-group btn-group-sm" role="group" aria-label="Values shown">
+            <button type="button" class="btn" [class.btn-secondary]="mode() === 'weights'"
+               [class.btn-outline-secondary]="mode() !== 'weights'" [attr.aria-pressed]="mode() === 'weights'"
+               (click)="setMode('weights')">
+               Weights
+            </button>
+            <button type="button" class="btn" [class.btn-secondary]="mode() === 'scores'"
+               [class.btn-outline-secondary]="mode() !== 'scores'" [attr.aria-pressed]="mode() === 'scores'"
+               (click)="setMode('scores')">
+               Scores
+            </button>
+         </div>
+         <span class="small text-body-secondary" aria-live="polite">
+            @if (mode() === 'weights') {
+            Showing attention weights (after softmax, each row sums to 1).
+            } @else {
+            Showing scaled scores (before softmax).
+            }
+         </span>
+      </div>
+      @if (mode() === 'scores') {
+      <p class="small mb-2" data-testid="attn-legend">
+         <span class="legend neg"></span>Blue with stripes: negative score.
+         <span class="legend pos ms-2"></span>Orange: positive score. A stronger color means a larger size.
+      </p>
+      }
+
+      <div class="row row-cols-1 row-cols-md-2 g-3 mt-3">
+         @for (h of heads(); track h.head) {
+         <div class="col" [attr.data-tour]="'attention-head-' + h.head">
+            <h3 class="h4 mb-0">
+               Head {{ h.head }}
+               @if (store.ablatedHeads().has(h.head)) {
+               <span class="badge text-bg-warning ms-1">ablated</span>
+               }
+            </h3>
+            @if (store.ablatedHeads().has(h.head)) {
+            <div class="attn-ablated small text-body-secondary p-3 border rounded" role="note">
+               Head {{ h.head }} is switched off in an experiment. Its output is set to zero, so it adds nothing to the
+               result. Remove the change in the Experiments section to see it again.
+            </div>
+            } @else {
+            <app-attention-grid [head]="h.head" [values]="h.tensor.values" [size]="size()" [labels]="labels()"
+               [mode]="mode()" [selectedRow]="store.position()" [describedBy]="'attn-summary-' + h.head"
+               [selectedCell]="selectedIn(h.head)" (rowSelect)="selectRow($event)"
+               (cellSelect)="selectCell(h.head, $event)" />
+            <p class="small mb-0 mt-1" [attr.id]="'attn-summary-' + h.head" data-testid="attn-summary">{{ h.summary }}
+            </p>
+            }
+         </div>
+         }
+      </div>
+
+      <!-- Loaded on demand so it does not grow the initial bundle. -->
+      <ng-container #arcsHost />
+
+      <div class="mt-4">
+         <h3 class="h4 fw-bold text-accent">2. Raw scores, causal mask and softmax</h3>
+         <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+            <div class="btn-group btn-group-sm" role="group" aria-label="Values in the tables">
+               @for (s of tableStages; track s.id) {
+               <button type="button" class="btn" [class.btn-secondary]="tableStage() === s.id"
+                  [class.btn-outline-secondary]="tableStage() !== s.id" [attr.aria-pressed]="tableStage() === s.id"
+                  (click)="tableStage.set(s.id)">
+                  {{ s.title }}
+               </button>
+               }
+            </div>
+            <span class="small text-body-secondary" aria-live="polite" data-testid="table-stage-hint">{{
+               stageInfo().hint }}</span>
+         </div>
+         <div class="row row-cols-1 row-cols-lg-2 g-3">
+            @for (h of tables(); track h.head) {
+            <div class="col table-responsive">
+               <table class="table table-sm tabular attn-table">
+                  <caption class="visually-hidden">
+                     {{ stageInfo().title }}
+                  </caption>
+                  <thead>
+                     <tr>
+                        <th scope="col">Reading position</th>
+                        @for (l of labels(); track $index) {
+                        <th scope="col">{{ l }}{{ $index }}</th>
+                        }
+                     </tr>
+                  </thead>
+                  <tbody>
+                     @for (row of h.rows; track $index; let rowIndex = $index) {
+                     <tr [class.table-active]="store.position() === rowIndex">
+                        <th scope="row">{{ labels()[rowIndex] }}{{ rowIndex }}</th>
+                        @for (cell of row.cells; track $index) {
+                        <td [class.text-body-tertiary]="cell.masked"
+                           [class.table-primary]="isSelected(h.head, rowIndex, $index)">
+                           <button type="button" class="btn btn-link btn-sm p-0 tabular"
+                              [class.text-body-tertiary]="cell.masked"
+                              [attr.aria-pressed]="isSelected(h.head, rowIndex, $index)" [attr.aria-label]="cell.label"
+                              (click)="selectTableCell(h.head, rowIndex, $index)">{{ cell.text }}</button>
+                        </td>
+                        }
+                     </tr>
+                     }
+                  </tbody>
+               </table>
+            </div>
+            }
+         </div>
+         <p class="small text-body-secondary mb-0">Select a cell to see how its
+            <span class="fw-bold text-accent font-monospace" style=" font-size: 1rem; ">raw score</span> value
+            was calculated.
+         </p>
+      </div>
+      <app-score-explanation [explanation]="explanation()" [labels]="labels()" />
+      <app-attention-example />
+   </div>
+   } @else {
+   <p class="text-body-secondary">Enter some text to see attention.</p>
+   }
+</section>

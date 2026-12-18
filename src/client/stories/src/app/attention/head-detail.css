@@ -1,0 +1,54 @@
+.axes-scroll {
+  overflow: auto;
+  max-width: 100%;
+  border: 1px solid var(--bs-border-color);
+  border-radius: 0.25rem;
+  padding: 0.25rem;
+}
+
+.axes {
+  display: inline-block;
+  min-width: 0;
+}
+
+.col-labels {
+  position: relative;
+  height: 4.5rem;
+  margin-bottom: 0.25rem;
+}
+
+.col-label {
+  position: absolute;
+  bottom: 0;
+  font-size: 0.7rem;
+  font-family: var(--bs-font-monospace);
+  white-space: nowrap;
+  transform-origin: bottom left;
+  transform: rotate(-60deg) translateX(0.5rem);
+  display: block;
+  overflow: visible;
+}
+
+.body {
+  display: flex;
+}
+
+.row-labels {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+}
+
+.row-label {
+  display: block;
+  font-size: 0.7rem;
+  font-family: var(--bs-font-monospace);
+  text-align: right;
+  padding-right: 0.3rem;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.top-list {
+  padding-left: 1.2rem;
+}

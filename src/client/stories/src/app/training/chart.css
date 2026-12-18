@@ -1,0 +1,74 @@
+/* Charts scroll inside their container on a narrow screen instead of shrinking the text below 11 px. */
+.chart-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--bs-border-color);
+  border-radius: 0.25rem;
+}
+
+.chart {
+  display: block;
+  width: 100%;
+  min-width: 520px;
+  height: auto;
+}
+
+.grid {
+  stroke: var(--bs-border-color);
+  stroke-width: 1;
+}
+
+.axis {
+  stroke: var(--bs-secondary-color);
+  stroke-width: 1.5;
+}
+
+.tick,
+.axis-label,
+.line-label {
+  font-size: 12px;
+  fill: var(--bs-body-color);
+}
+
+.series-train {
+  stroke: var(--st-story-border);
+  stroke-width: 2.5;
+}
+
+.series-validation {
+  stroke: var(--bs-body-color);
+  stroke-width: 2.5;
+  stroke-dasharray: 8 4;
+}
+
+.series-random {
+  stroke: var(--st-prompt-border);
+  stroke-width: 2;
+  stroke-dasharray: 2 4;
+}
+
+.series-warmup {
+  stroke: var(--st-prompt-border);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 3;
+}
+
+.marker {
+  fill: var(--bs-body-bg);
+  stroke: var(--bs-body-color);
+  stroke-width: 2;
+}
+
+.peak {
+  fill: var(--st-story-border);
+  stroke: var(--bs-body-bg);
+  stroke-width: 2;
+}
+
+.selection {
+  stroke: var(--st-focus);
+  stroke-width: 2;
+}
+
+.legend svg {
+  vertical-align: middle;
+}

@@ -1,0 +1,97 @@
+<section class="card card-body mt-3" aria-labelledby="timeline-heading" data-testid="timeline">
+  <h2 id="timeline-heading" class="h5">Timeline</h2>
+  <p class="small text-body-secondary">
+    A story is a chain of draws. At each step the model gives every token a probability, then one token is drawn. Select a
+    step to see all its options.
+  </p>
+
+  @if (rows().length === 0) {
+    <p class="text-body-secondary mb-0" data-testid="timeline-empty">
+      @if (store.busy()) {
+        The first step is on its way…
+      } @else {
+        The steps of the story appear here while it is written.
+      }
+    </p>
+  } @else {
+    <p class="small mb-2" data-testid="timeline-count" role="status">
+      {{ rows().length }} of at most {{ store.totalTokens() }} steps{{ store.busy() ? ' so far' : '' }}.
+    </p>
+    <ol class="list-unstyled mb-0 timeline-list" data-testid="timeline-list">
+      @for (row of rows(); track row.step.step) {
+        <li>
+          <button
+            type="button"
+            class="timeline-step"
+            [class.selected]="store.selectedStep() === row.step.step"
+            [attr.aria-pressed]="store.selectedStep() === row.step.step"
+            [attr.aria-label]="'Step ' + row.number + ', chose ' + row.step.display + ' with probability ' + row.probability + (row.notFirst ? ', not the most likely' : '')"
+            (click)="select(row.step)"
+          >
+            <span class="step-head">
+              <span class="step-number">Step {{ row.number }}</span>
+              <code class="step-chosen">{{ row.text }}</code>
+              <span class="step-prob">{{ row.probability }}</span>
+              @if (row.notFirst) {
+                <span class="step-flag" data-testid="not-first">not the most likely</span>
+              }
+            </span>
+            <app-candidate-bars [items]="row.top" [markedId]="row.step.tokenId" markLabel="chosen" [compact]="true" label="Top candidates" />
+          </button>
+        </li>
+      }
+    </ol>
+  }
+
+  @if (selected(); as d) {
+    <section class="mt-3 pt-3 border-top" aria-labelledby="step-detail-heading" data-testid="step-detail">
+      <h3 id="step-detail-heading" class="h6">Step {{ d.number }} in detail</h3>
+      <p class="mb-2">
+        The model chose <code>{{ d.text }}</code> with probability {{ d.probability }}. After top-k the draw used
+        {{ d.sampled }}.
+        @if (d.notFirst) {
+          <strong>This was not the most likely token</strong>: a draw can pick any token that has a probability.
+        }
+      </p>
+
+      <app-candidate-bars
+        [items]="d.step.candidates"
+        [markedId]="d.step.tokenId"
+        markLabel="chosen"
+        label="All candidates of this step"
+      />
+
+      <h4 class="h6 mt-3">The window the model saw</h4>
+      @if (d.cutOff) {
+        <p class="small mb-1" data-testid="cut-off">
+          The start of the story was cut off: the model only sees the last tokens that fit in its context window, from
+          token {{ d.step.contextStart + 1 }} on.
+        </p>
+      }
+      @if (windowError(); as e) {
+        <p class="text-danger-emphasis" role="alert">{{ e }}</p>
+      } @else if (windowText() !== null) {
+        <pre class="window-text" data-testid="window-text">{{ windowText() }}</pre>
+        @if (windowPending() > 0) {
+          <p class="small mb-1">The window ends inside a character, so its last bytes are not shown.</p>
+        }
+      } @else {
+        <p class="text-body-secondary" role="status">Loading the window…</p>
+      }
+
+      <h4 class="h6 mt-3">The text so far</h4>
+      <pre class="window-text" data-testid="text-so-far">{{ d.textSoFar }}</pre>
+
+      <button
+        type="button"
+        class="btn btn-outline-primary btn-sm"
+        data-testid="explore"
+        [disabled]="windowText() === null"
+        (click)="explore()"
+      >
+        Explore this step
+      </button>
+      <span class="small text-body-secondary ms-2">Opens Next token with the window text. Nothing is generated.</span>
+    </section>
+  }
+</section>

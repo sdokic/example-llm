@@ -1,0 +1,71 @@
+<section aria-labelledby="prob-title" data-tour="probabilities" [attr.aria-busy]="store.forwardUpdating()">
+   <h2 id="prob-title" class="h5">
+      Next-token probabilities
+      @if (store.forwardUpdating()) {
+      <span class="badge text-bg-warning ms-2 align-middle">Updating...</span>
+      }
+   </h2>
+   <div class="mb-2">
+
+      <select id="prob-scale" aria-label="Bar scale" class="form-select form-select-sm" [value]="scale()" (change)="changeScale($event)"
+         aria-describedby="prob-scale-help">
+         <option value="absolute">Absolute (0–100%)</option>
+         <option value="relative">Relative (largest = full bar)</option>
+      </select>
+      <p id="prob-scale-help" class="form-text mb-2">
+         @if (scale() === 'absolute') {
+         Bars use a 0–100% scale: a 40% probability fills 40% of the track.
+         } @else {
+         The largest probability fills the track. A full bar does not mean 100% probability; read the percentage labels.
+         }
+      </p>
+   </div>
+   <div [class.opacity-50]="store.forwardUpdating()" [attr.data-outdated]="store.forwardUpdating() ? '' : null">
+      @if (bars().length > 0) {
+      <p class="small text-body-secondary">
+         After position {{ position() }}, showing the top {{ top().length }} of {{ bars().length }} possible next
+         tokens. Percentages are rounded.
+      <ul class="list-unstyled tabular mb-0 prob-list">
+         @for (b of top(); track b.token) {
+         <li class="prob-row" [class.prob-leading]="isLeading(b)"
+            [attr.title]="'Token ' + b.token + ': ' + b.probability">
+            <span class="prob-label text-center"><span class="visually-hidden">{{ b.label === '␣' ? 'Space ' :
+                  'Character ' }}</span>{{ b.label }}</span>
+            <span class="prob-track" aria-hidden="true"><span class="prob-bar" [style.width.%]="width(b)"></span></span>
+            <span class="prob-value text-end">{{ percentage(b.probability) }}<span class="visually-hidden"> (exact
+                  probability {{ b.probability }})</span></span>
+            <!-- @if (isLeading(b)) {
+            <span class="prob-leader small">{{ tied() ? 'Tied most likely' : 'Most likely' }}</span>
+            } -->
+         </li>
+         }
+      </ul>
+      <details class="mt-2">
+         <summary class="small">Exact probabilities for displayed candidates</summary>
+         <div class="table-responsive mt-2">
+            <table class="table table-sm small tabular mb-0">
+               <caption class="visually-hidden">Exact probabilities after position {{ position() }}</caption>
+               <thead>
+                  <tr>
+                     <th scope="col">Character</th>
+                     <th scope="col">Token ID</th>
+                     <th scope="col" class="text-end">Probability (0–1)</th>
+                  </tr>
+               </thead>
+               <tbody>
+                  @for (b of top(); track b.token) {
+                  <tr>
+                     <th scope="row">{{ b.label === '␣' ? 'space (␣)' : b.label }}</th>
+                     <td>{{ b.token }}</td>
+                     <td class="text-end">{{ b.probability }}</td>
+                  </tr>
+                  }
+               </tbody>
+            </table>
+         </div>
+      </details>
+      } @else {
+      <p class="text-body-secondary">Enter some text to see probabilities.</p>
+      }
+   </div>
+</section>

@@ -1,0 +1,195 @@
+<h2 class="h4">Next token</h2>
+<p class="text-body-secondary">
+  A language model only ever predicts the next token. Type any text to see what could come next and how likely each
+  choice is. Pick a token yourself, or draw one, and the text grows by that token: a story is a long chain of such
+  steps.
+</p>
+
+<section class="card card-body mb-3" aria-label="Text and settings">
+  <div class="mb-2">
+    <label for="next-text" class="form-label fw-semibold">Text so far</label>
+    <textarea
+      id="next-text"
+      class="form-control"
+      rows="3"
+      [class.is-invalid]="store.tooLong() || store.serverErrors()['text']"
+      [value]="store.text()"
+      [disabled]="locked()"
+      aria-describedby="next-count next-pending"
+      [attr.aria-invalid]="store.tooLong() ? 'true' : null"
+      (input)="store.setText($any($event.target).value)"
+    ></textarea>
+    <div
+      id="next-count"
+      class="small mt-1"
+      [class.text-danger-emphasis]="store.tooLong()"
+      [class.text-body-secondary]="!store.tooLong()"
+      data-testid="next-count"
+    >
+      {{ store.text().length.toLocaleString('en-US') }}
+      @if (store.maxChars(); as max) {
+        / {{ max.toLocaleString('en-US') }}
+      }
+      characters
+      @if (store.tooLong()) {
+        <strong> - too long. Nothing is sent until the text is shorter.</strong>
+      }
+    </div>
+    <div id="next-pending" class="small" data-testid="pending">
+      @if (store.pendingBytes() > 0) {
+        Waiting for the rest of a character: {{ store.pendingBytes() }} byte{{ store.pendingBytes() === 1 ? '' : 's' }}
+        picked so far. The character appears in the text when it is complete.
+      }
+    </div>
+    @if (store.serverErrors()['text']; as e) {
+      <div class="text-danger-emphasis small" data-testid="next-field-error">{{ e }}</div>
+    }
+  </div>
+
+  <div class="row g-3 mb-3">
+    <div class="col-6 col-md-3">
+      <label for="next-temperature" class="form-label">Temperature</label>
+      <input
+        id="next-temperature"
+        class="form-control"
+        type="text"
+        inputmode="decimal"
+        [value]="store.temperature()"
+        [disabled]="locked()"
+        [class.is-invalid]="store.settingErrors().temperature"
+        [attr.aria-invalid]="store.settingErrors().temperature ? 'true' : null"
+        aria-describedby="next-temperature-help"
+        (input)="set('temperature', $event)"
+      />
+      @if (store.settingErrors().temperature; as e) {
+        <div class="text-danger-emphasis small" data-testid="error-temperature">{{ e }}</div>
+      }
+    </div>
+    <div class="col-6 col-md-3">
+      <label for="next-topk" class="form-label">Top-k</label>
+      <input
+        id="next-topk"
+        class="form-control"
+        type="text"
+        inputmode="numeric"
+        [value]="store.topK()"
+        [disabled]="locked()"
+        [class.is-invalid]="store.settingErrors().topK"
+        [attr.aria-invalid]="store.settingErrors().topK ? 'true' : null"
+        aria-describedby="next-topk-help"
+        (input)="set('topK', $event)"
+      />
+      <div class="form-text">
+        @if (store.topK().trim() === '0') {
+          <strong data-testid="next-no-limit">no limit</strong>
+        } @else {
+          0 means no limit
+        }
+      </div>
+      @if (store.settingErrors().topK; as e) {
+        <div class="text-danger-emphasis small" data-testid="error-topK">{{ e }}</div>
+      }
+    </div>
+    <div class="col-6 col-md-3">
+      <label for="next-candidates" class="form-label">Tokens listed</label>
+      <select
+        id="next-candidates"
+        class="form-select"
+        [disabled]="locked()"
+        [value]="store.candidates()"
+        (change)="set('candidates', $event)"
+      >
+        @for (n of allowedChoices(); track n) {
+          <option [value]="n" [selected]="store.candidates() === '' + n">{{ n }}</option>
+        }
+      </select>
+    </div>
+    <div class="col-6 col-md-3">
+      <label for="next-seed" class="form-label">Seed (for Draw)</label>
+      <input
+        id="next-seed"
+        class="form-control"
+        type="text"
+        inputmode="numeric"
+        [value]="store.seed()"
+        [disabled]="locked()"
+        [class.is-invalid]="store.settingErrors().seed"
+        [attr.aria-invalid]="store.settingErrors().seed ? 'true' : null"
+        (input)="set('seed', $event)"
+      />
+      @if (store.settingErrors().seed; as e) {
+        <div class="text-danger-emphasis small" data-testid="error-seed">{{ e }}</div>
+      }
+    </div>
+  </div>
+
+  <div class="small text-body-secondary mb-3">
+    <p id="next-temperature-help" class="mb-1">
+      <strong>Temperature</strong> divides the model's scores before they become probabilities: low values make the top
+      choice even more likely, high values flatten the choices.
+    </p>
+    <p id="next-topk-help" class="mb-0">
+      <strong>Top-k</strong> keeps only the k most likely tokens and drops the rest before a token is drawn. The
+      numbers below are asked from the server each time you change a setting.
+    </p>
+  </div>
+
+  <div class="d-flex flex-wrap gap-2">
+    <button type="button" class="btn btn-primary" data-testid="draw" [disabled]="!store.canDraw()" (click)="store.draw()">
+      Draw one token
+    </button>
+    <button type="button" class="btn btn-outline-secondary" data-testid="undo" [disabled]="!store.canUndo() || locked()" (click)="store.undo()">
+      Undo
+    </button>
+    <button type="button" class="btn btn-outline-secondary" data-testid="clear" [disabled]="locked()" (click)="store.clear()">
+      Clear
+    </button>
+  </div>
+</section>
+
+<section class="card card-body" aria-labelledby="next-heading" [attr.aria-busy]="store.state() === 'loading'">
+  <h3 id="next-heading" class="h5">What could come next</h3>
+
+  @if (store.state() === 'failed' && store.error(); as e) {
+    <div class="alert alert-warning" role="alert" data-testid="next-error">
+      {{ e }} <button type="button" class="btn btn-sm btn-primary ms-2" (click)="store.retry()">Retry</button>
+    </div>
+  }
+
+  @if (store.response(); as r) {
+    <p class="mb-2" data-testid="entropy">
+      Entropy: <strong>{{ entropyText() }} bits</strong>. This is how undecided the model is: 0 means it is certain,
+      and the more bits, the more evenly the probability is spread over many tokens. Top-k leaves
+      {{ r.keptCount.toLocaleString('en-US') }} tokens in play. The model read {{ r.promptTokens }} token{{ r.promptTokens === 1 ? '' : 's' }}@if (r.contextStart > 0) {
+        , the last {{ r.promptTokens - r.contextStart }} of them (the start was cut off by the context window)}.
+    </p>
+
+    @if (store.stale() && store.drawn(); as d) {
+      <div class="alert alert-info py-2" role="status" data-testid="drawn">
+        Drawn: <code>{{ d.display }}</code> (id {{ d.tokenId }}) with probability
+        {{ (d.probability * 100).toFixed(2) }}%. It is marked below, in the options it was drawn from, and it is already
+        added to the text.
+        <button type="button" class="btn btn-sm btn-primary ms-2" data-testid="refresh" (click)="store.refresh()">
+          Show options for the new text
+        </button>
+      </div>
+    }
+
+    <app-candidate-bars
+      [items]="r.candidates"
+      [other]="r.otherProbability"
+      [markedId]="store.drawn()?.tokenId ?? null"
+      markLabel="drawn"
+      [pickable]="true"
+      [disabled]="store.stale() || locked()"
+      label="Most likely next tokens"
+      (picked)="pick($any($event))"
+    />
+  } @else if (store.state() === 'loading') {
+    <p class="text-body-secondary mb-0" role="status">Asking the model…</p>
+  } @else {
+    <p class="text-body-secondary mb-0" data-testid="next-empty">The options appear here once the API is available.</p>
+  }
+</section>
+
+<p class="visually-hidden" role="status" aria-live="polite" data-testid="next-announcement">{{ store.announcement() }}</p>

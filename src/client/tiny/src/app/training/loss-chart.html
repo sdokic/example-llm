@@ -1,0 +1,82 @@
+<figure class="mb-2">
+  <div class="loss-scroll">
+  <svg
+    class="loss-svg"
+    [style.min-width.px]="chart.width"
+    [attr.viewBox]="'0 0 ' + chart.width + ' ' + chart.height"
+    role="img"
+    aria-labelledby="loss-title loss-desc"
+  >
+    <title id="loss-title">Loss curve</title>
+    <desc id="loss-desc">{{ summary() }}</desc>
+    @for (t of geometry().yTicks; track t.value) {
+      <line class="loss-grid" [attr.x1]="geometry().plot.left" [attr.x2]="geometry().plot.right" [attr.y1]="t.position" [attr.y2]="t.position" />
+      <text class="loss-axis" [attr.x]="geometry().plot.left - 6" [attr.y]="t.position" text-anchor="end" dominant-baseline="middle">{{ t.value }}</text>
+    }
+    @for (t of geometry().xTicks; track $index) {
+      <text class="loss-axis" [attr.x]="t.position" [attr.y]="geometry().plot.bottom + 14" text-anchor="middle">{{ t.value }}</text>
+    }
+    <line class="loss-frame" [attr.x1]="geometry().plot.left" [attr.x2]="geometry().plot.left" [attr.y1]="geometry().plot.top" [attr.y2]="geometry().plot.bottom" />
+    <line class="loss-frame" [attr.x1]="geometry().plot.left" [attr.x2]="geometry().plot.right" [attr.y1]="geometry().plot.bottom" [attr.y2]="geometry().plot.bottom" />
+    <text class="loss-axis" [attr.x]="(geometry().plot.left + geometry().plot.right) / 2" [attr.y]="chart.height - 4" text-anchor="middle">step</text>
+    <text class="loss-axis" x="10" [attr.y]="(geometry().plot.top + geometry().plot.bottom) / 2" text-anchor="middle" [attr.transform]="'rotate(-90 10 ' + (geometry().plot.top + geometry().plot.bottom) / 2 + ')'">loss</text>
+
+    @if (geometry().referenceY !== null) {
+      <line class="loss-ref" [attr.x1]="geometry().plot.left" [attr.x2]="geometry().plot.right" [attr.y1]="geometry().referenceY" [attr.y2]="geometry().referenceY" />
+    }
+    @if (points().length > 1) {
+      <polyline class="loss-train" [attr.points]="geometry().training" />
+      <polyline class="loss-val" [attr.points]="geometry().validation" />
+    }
+    @if (lastTraining(); as p) {
+      <circle class="loss-train-mark" [attr.cx]="p.x" [attr.cy]="p.y" r="4" />
+    }
+    @if (lastValidation(); as p) {
+      <rect class="loss-val-mark" [attr.x]="p.x - 4" [attr.y]="p.y - 4" width="8" height="8" />
+    }
+  </svg>
+  </div>
+  <figcaption class="small" data-testid="loss-summary">{{ summary() }}</figcaption>
+</figure>
+
+<ul class="list-inline small mb-2" aria-label="Legend">
+  <li class="list-inline-item">
+    <svg class="loss-key" viewBox="0 0 28 10" aria-hidden="true"><line class="loss-train" x1="0" x2="28" y1="5" y2="5" /><circle class="loss-train-mark" cx="14" cy="5" r="3.5" /></svg>
+    Training loss
+  </li>
+  <li class="list-inline-item">
+    <svg class="loss-key" viewBox="0 0 28 10" aria-hidden="true"><line class="loss-val" x1="0" x2="28" y1="5" y2="5" /><rect class="loss-val-mark" x="10.5" y="1.5" width="7" height="7" /></svg>
+    Validation loss
+  </li>
+  @if (reference() !== null) {
+    <li class="list-inline-item">
+      <svg class="loss-key" viewBox="0 0 28 10" aria-hidden="true"><line class="loss-ref" x1="0" x2="28" y1="5" y2="5" /></svg>
+      Uniform guess
+    </li>
+  }
+</ul>
+
+<details>
+  <summary>Table of recorded points</summary>
+  <div class="table-responsive loss-table">
+    <table class="table table-sm tabular">
+      <caption class="visually-hidden">Training and validation loss at each reported step</caption>
+      <thead>
+        <tr>
+          <th scope="col">Step</th>
+          <th scope="col" class="text-end">Training loss</th>
+          <th scope="col" class="text-end">Validation loss</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (p of points(); track p.step) {
+          <tr>
+            <th scope="row">{{ p.step }}</th>
+            <td class="text-end">{{ format(p.training) }}</td>
+            <td class="text-end">{{ format(p.validation) }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</details>

@@ -1,0 +1,80 @@
+@host = http://localhost:5080
+
+### Model config, vocabulary, per-tensor parameter counts and `capabilities` (request limits and omitted-field defaults)
+GET {{host}}/api/model
+
+### Training hub: /hubs/training (SignalR, method Train) cannot be called from an .http file.
+### Its request and event shapes are in CLAUDE.md under "API surface".
+
+### Every weight tensor (trained on the toy grammar, see data/README.md)
+GET {{host}}/api/weights
+
+### Forward pass with the full trace
+POST {{host}}/api/forward
+Content-Type: application/json
+
+{ "text": "the cat sat." }
+
+### Generate (NDJSON stream, one object per step). The same seed gives the same stream.
+POST {{host}}/api/generate
+Content-Type: application/json
+
+{ "prompt": "the ", "temperature": 0.8, "topK": 5, "seed": 42, "steps": 12 }
+
+### Generate with lifecycle events (case 014): streamVersion 2 sends started, step records, then exactly one completed or error record.
+### Only a completed record means success. Without streamVersion (or 1) the response is the step-only stream above.
+POST {{host}}/api/generate
+Content-Type: application/json
+
+{ "prompt": "the ", "temperature": 0.8, "topK": 5, "seed": 42, "steps": 12, "streamVersion": 2 }
+
+### Several invalid fields: the 400 ProblemDetails lists every one under `errors` (prompt, steps, temperature and topK here)
+POST {{host}}/api/generate
+Content-Type: application/json
+
+{ "prompt": "the!", "temperature": 3, "topK": 99, "steps": 0 }
+
+### Invalid input returns 400 with ProblemDetails
+POST {{host}}/api/forward
+Content-Type: application/json
+
+{ "text": "Hello!" }
+
+### Experiment: switch off head 0, edit one weight and swap one character. Returns baseline and modified, nothing on the server changes.
+POST {{host}}/api/experiment
+Content-Type: application/json
+
+{
+  "text": "the cat sat.",
+  "modifications": [
+    { "kind": "ablateHead", "head": 0 },
+    { "kind": "editWeight", "tensor": "block0.ffn.w1", "index": 5, "value": 2.5 },
+    { "kind": "swapToken", "position": 4, "character": "d" }
+  ]
+}
+
+### Experiment with a head that does not exist returns 400 naming modifications[0].head
+POST {{host}}/api/experiment
+Content-Type: application/json
+
+{ "text": "abc", "modifications": [ { "kind": "ablateHead", "head": 5 } ] }
+
+### Backward (case 055): loss per position and the gradient of the mean loss for every intermediate value and parameter.
+### The text is a training window of 2 to 17 characters; each position's target is the next character. Nothing on the server changes.
+POST {{host}}/api/backward
+Content-Type: application/json
+
+{ "text": "the cat " }
+
+### Backward with a nudge: change one weight on a temporary copy and compare the actual change in loss with gradient * step.
+### `step` may be omitted (default in capabilities.backward.step.default).
+POST {{host}}/api/backward
+Content-Type: application/json
+
+{ "text": "the cat ", "nudge": { "tensor": "block0.ffn.w1", "index": 0, "step": -0.001 } }
+
+### Invalid backward request: the 400 ProblemDetails lists text, nudge.tensor and nudge.step together.
+POST {{host}}/api/backward
+Content-Type: application/json
+
+{ "text": "t", "nudge": { "tensor": "nope", "index": 0, "step": 0 } }

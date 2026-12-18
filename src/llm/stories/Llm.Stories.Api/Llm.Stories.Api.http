@@ -1,0 +1,75 @@
+@host = http://localhost:5090
+
+### Is the model loaded? When it is not, this lists what is missing and the commands that make it.
+GET {{host}}/api/stories/status
+
+### Config, per-tensor parameter counts and their total (computed from the config), tokenizer summary,
+### request limits and defaults (capabilities) and the notices every client shows.
+GET {{host}}/api/stories/model
+
+### Cut text into tokens: id, displayable text and byte length of each token, counts, decoded text.
+POST {{host}}/api/stories/tokenize
+Content-Type: application/json
+
+{ "text": "Once upon a time, a little dog named Max." }
+
+### The end-of-story marker is one special token.
+POST {{host}}/api/stories/tokenize
+Content-Type: application/json
+
+{ "text": "The end.<|endoftext|>" }
+
+### Page through the vocabulary (4,096 tokens). query matches the displayable text or an exact id.
+GET {{host}}/api/stories/vocabulary?offset=0&limit=50
+
+###
+GET {{host}}/api/stories/vocabulary?query=upon&limit=20
+
+###
+GET {{host}}/api/stories/vocabulary?query=357
+
+### Generate (NDJSON stream: started, one step per token with the top candidates, then completed or error).
+### The same request gives the same stream. topK 0 means no limit; omitted fields take the defaults from /api/stories/model.
+POST {{host}}/api/stories/generate
+Content-Type: application/json
+
+{ "prompt": "Once upon a time, a little dog", "temperature": 0.8, "topK": 40, "seed": 42, "maxTokens": 60, "candidates": 5 }
+
+### An invalid request names every bad field.
+POST {{host}}/api/stories/generate
+Content-Type: application/json
+
+{ "prompt": "x", "temperature": 0, "topK": -1, "maxTokens": 0, "candidates": 99 }
+
+### What does the model think comes next? The most likely tokens, the rest and the entropy. The same request gives the same answer.
+POST {{host}}/api/stories/next
+Content-Type: application/json
+
+{ "text": "Once upon a time, a little", "temperature": 0.8, "topK": 40, "candidates": 10 }
+
+### Pick tokens by id (a token can be half of a character) and draw one with a seed.
+POST {{host}}/api/stories/next
+Content-Type: application/json
+
+{ "text": "Once upon a time, a little", "pickedTokenIds": [], "draw": { "seed": 42 } }
+
+### The text of a token sequence (the window the model saw at one step).
+POST {{host}}/api/stories/decode
+Content-Type: application/json
+
+{ "tokenIds": [428, 438, 259] }
+
+### The recorded training run: options and results from the checkpoint header, and the log rows.
+GET {{host}}/api/stories/training-run
+
+### Which parts of a text also occur in the training slice? Ranges count UTF-16 code units.
+POST {{host}}/api/stories/copy-check
+Content-Type: application/json
+
+{ "text": "Once upon a time, a little dog named Max lived in a small house.", "windowChars": 40 }
+
+### Attention weights of one block for a text: one matrix per head (row i = how much token i attends to each token).
+POST {{host}}/api/stories/attention
+Content-Type: application/json
+
+{ "text": "The dog ran to the park. It was happy.", "block": 0 }

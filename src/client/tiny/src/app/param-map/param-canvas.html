@@ -1,0 +1,31 @@
+<canvas
+  #canvas
+  tabindex="0"
+  role="application"
+  [attr.aria-label]="mode() === 'gradient' ? 'Gradient map. One cell per parameter.' : 'Parameter map. One cell per parameter.'"
+  [attr.aria-describedby]="helpId + ' ' + statusId"
+  (mousemove)="onMove($event)"
+  (mouseleave)="onLeave()"
+  (click)="onClick($event)"
+  (keydown)="onKey($event)"
+></canvas>
+<p [id]="helpId" class="help small text-body-secondary mb-0">
+  Arrow keys move between parameters. Home and End jump to the first and last.
+  @if (selectable()) {
+    @if (mode() === 'gradient') {
+      Enter or Space selects the focused parameter for the nudge check.
+    } @else {
+      Enter or Space selects the focused parameter for the weight editor.
+    }
+  } @else {
+    This copy is for inspection only; parameters cannot be selected here.
+  }
+  Tab leaves the map.
+</p>
+<p [id]="statusId" class="status small mb-0" data-testid="canvas-status">
+  <span data-testid="canvas-focus">{{ description() }}</span>
+  @if (hoverDescription(); as hover) {
+    <span class="text-body-secondary ms-2" data-testid="canvas-hover">Pointer: {{ hover }}</span>
+  }
+</p>
+<p class="visually-hidden" aria-live="polite" data-testid="canvas-announce">{{ announcement() }}</p>

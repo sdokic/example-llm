@@ -1,0 +1,318 @@
+<section class="backprop" aria-labelledby="bp-title" data-testid="backprop">
+  <h2 id="bp-title" class="h4">Backpropagation</h2>
+  <p class="small">
+    Training needs to know, for every weight, which way to move it to make the model's predictions better. Backpropagation computes that: the
+    <strong>loss</strong> measures how surprised the model was by the right next character, and the <strong>gradient</strong> of a value says how the loss
+    changes if that value goes up.
+  </p>
+  <div class="alert alert-info small" role="note" data-testid="bp-notes">
+    <ul class="mb-0 ps-3">
+      <li>A <strong>positive</strong> gradient (+) means raising the value raises the loss. A <strong>negative</strong> gradient (-) means raising it lowers the loss.</li>
+      <li><strong>Nothing on this screen trains the model.</strong> It only shows the numbers training would use. The weights never change.</li>
+      <li><code>tok_emb</code> collects gradient from both the input (the embedding lookup) and the output (the final projection, because the table is shared).</li>
+    </ul>
+  </div>
+
+  <div class="mb-3">
+    <label for="bp-text" class="form-label small fw-semibold mb-1">Training window</label>
+    <input
+      id="bp-text"
+      type="text"
+      class="form-control font-monospace"
+      autocomplete="off"
+      spellcheck="false"
+      [attr.maxlength]="maxLength()"
+      [class.is-invalid]="store.error() !== null"
+      [attr.aria-invalid]="store.error() !== null"
+      aria-describedby="bp-text-help bp-text-error"
+      [value]="store.text()"
+      (input)="onText($event)"
+    />
+    <div id="bp-text-help" class="form-text">
+      {{ store.limits()?.minTextLength }} to {{ maxLength() }} characters ({{ store.text().length }}/{{ maxLength() }}). All but the last are the input;
+      each position's target is the character that follows it. Allowed: {{ allowed() }}
+    </div>
+    <div id="bp-text-error" class="invalid-feedback d-block" role="alert">
+      {{ store.error() }}
+      @if (store.error() && store.retryable()) {
+        <button type="button" class="btn btn-sm btn-outline-danger ms-2" (click)="store.retry()">Retry</button>
+      }
+    </div>
+  </div>
+
+  <div class="visually-hidden" role="status" aria-live="polite" aria-atomic="true">{{ store.announcement() }}</div>
+
+  @switch (store.status()) {
+    @case ('empty') {
+      <p class="text-body-secondary" data-testid="bp-empty">Type a few characters to see the loss and the gradients.</p>
+    }
+    @case ('too-short') {
+      <p class="text-body-secondary" data-testid="bp-short">
+        Type at least {{ store.limits()?.minTextLength }} characters: one to read and one to predict.
+      </p>
+    }
+    @default {
+      @if (store.updating() && !store.result()) {
+        <p role="status" data-testid="bp-loading">Calculating the loss and gradients...</p>
+      }
+      @if (store.result(); as r) {
+        <div [class.opacity-50]="store.updating()" [attr.aria-busy]="store.updating()">
+          @if (store.updating()) {
+            <p class="small text-body-secondary" role="status">These results are for the previous text. Updating...</p>
+          }
+
+          <h3 class="h5">Loss per position</h3>
+          <div class="table-responsive contained">
+            <table class="table table-sm tabular loss-table" data-testid="bp-positions">
+              <caption class="small">
+                Each row: the input read so far, the character that should come next, the probability the model gave it and its loss, -log(probability).
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Position</th>
+                  <th scope="col">Input so far</th>
+                  <th scope="col">Target</th>
+                  <th scope="col" class="text-end">Probability</th>
+                  <th scope="col" class="text-end">Loss</th>
+                  <th scope="col"><span class="visually-hidden">Select</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (p of r.positions; track p.position) {
+                  <tr [class.pos-on]="store.position() === p.position">
+                    <th scope="row">{{ p.position }}</th>
+                    <td class="font-monospace">{{ spaced(p.prefix) }}</td>
+                    <td class="font-monospace">{{ label(p.targetText) }}</td>
+                    <td class="text-end">{{ p.targetProbability.toFixed(4) }}</td>
+                    <td class="text-end">{{ p.loss.toFixed(3) }}</td>
+                    <td>
+                      <button
+                        type="button"
+                        class="btn btn-sm btn-outline-primary py-0"
+                        [attr.aria-pressed]="store.position() === p.position"
+                        [attr.aria-label]="'Inspect position ' + p.position"
+                        (click)="store.selectPosition(p.position)"
+                      >
+                        Inspect
+                      </button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+              <tfoot>
+                <tr>
+                  <th scope="row" colspan="4">Mean loss over {{ r.positions.length }} positions</th>
+                  <td class="text-end fw-bold" data-testid="bp-mean-loss">{{ r.meanLoss.toFixed(3) }}</td>
+                  <td></td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+          <p class="small text-body-secondary">
+            The loss is the mean over all positions, so every gradient below is a gradient of that mean. Choosing a position only chooses which row to look at.
+          </p>
+
+          <h3 class="h5 mt-4">Walk backwards from the loss</h3>
+          <div class="row g-3">
+            <div class="col-12 col-lg-4">
+              <ol class="stage-list" aria-label="Backward stages, from the loss to the embeddings" data-testid="bp-stages">
+                @for (s of store.stages(); track s.id; let i = $index) {
+                  <li>
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-outline-secondary"
+                      [id]="'bp-stage-' + i"
+                      [class.active]="store.stageIndex() === i"
+                      [attr.aria-current]="store.stageIndex() === i ? 'step' : null"
+                      (click)="chooseStage(i)"
+                      (keydown)="onStageKey($event, i)"
+                    >
+                      {{ i + 1 }}. {{ s.title }}
+                    </button>
+                  </li>
+                }
+              </ol>
+            </div>
+            <div class="col-12 col-lg-8" data-testid="bp-stage">
+              <h4 class="h6">{{ store.stage().title }}</h4>
+              <p class="small" data-testid="bp-stage-explain">{{ store.stage().explain }}</p>
+
+              @if (store.stage().id === 'loss' && outputRows().length > 0) {
+                <div class="contained mb-3">
+                  <table class="table table-sm tabular" data-testid="bp-output">
+                    <caption class="small">
+                      Position {{ store.position() }}. The gradient of each logit is probability - target, divided by the number of positions
+                      ({{ r.positions.length }}), because the loss is a mean over positions. The gradient shown is the server's.
+                    </caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">Character</th>
+                        <th scope="col" class="text-end">Probability</th>
+                        <th scope="col" class="text-end">Target</th>
+                        <th scope="col" class="text-end">Logit gradient</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (o of outputRows(); track $index) {
+                        <tr>
+                          <th scope="row" class="font-monospace">{{ o.token }}</th>
+                          <td class="text-end">{{ o.probability.toFixed(4) }}</td>
+                          <td class="text-end">{{ o.target }}</td>
+                          <td class="text-end" [class.sign-pos]="o.gradient > 0" [class.sign-neg]="o.gradient < 0">{{ signedDecimal(o.gradient) }}</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+
+              @if (stageTensors().length > 0) {
+                <label for="bp-tensor" class="form-label small mb-1">Gradient of</label>
+                <select id="bp-tensor" class="form-select form-select-sm mb-2 w-auto mw-100" (change)="chooseTensor($event)">
+                  @for (name of stageTensors(); track name) {
+                    <option [value]="name" [selected]="name === tensorName()">{{ name }}</option>
+                  }
+                </select>
+                @if (gradient(); as g) {
+                  <app-grad-table
+                    [tensor]="g"
+                    [rowLabels]="inputLabels()"
+                    [columnLabels]="g.name === 'probabilities' || g.name === 'logits' ? vocabularyLabels() : []"
+                    [highlightRow]="store.position()"
+                  />
+                }
+              }
+
+              @if (store.stage().params.length > 0) {
+                <p class="small mt-2 mb-0">
+                  Weight gradients produced here:
+                  @for (p of store.stage().params; track p; let last = $last) {
+                    <code>{{ p }}</code>{{ last ? '.' : ', ' }}
+                  }
+                  Select one in the map below.
+                </p>
+              }
+            </div>
+          </div>
+
+          <h3 class="h5 mt-4">Gradient of every parameter</h3>
+          <p class="small">
+            One cell per parameter. Orange is a positive gradient, blue a negative one, and the number's sign is shown in the text too. The outlined tensors belong
+            to the stage chosen above. Select a value to nudge it.
+          </p>
+          @if (store.flatGradients(); as flat) {
+            <app-param-canvas
+              [values]="flat.values"
+              [tensors]="flat.tensors"
+              mode="gradient"
+              [highlight]="stageParams()"
+              [selected]="store.selected()"
+              [inspect]="store.selected()"
+              (cellSelect)="pick($event)"
+            />
+            <details class="mt-2" data-testid="bp-table-view">
+              <summary>Table view: gradient values</summary>
+              <div class="pt-2">
+                <app-param-values
+                  [values]="flat.values"
+                  [tensors]="flat.tensors"
+                  [selected]="store.selected()"
+                  valueLabel="Gradient"
+                  (select)="pick($event)"
+                />
+              </div>
+            </details>
+          }
+
+          <h3 class="h5 mt-4">Nudge check</h3>
+          <div data-testid="bp-nudge">
+            @if (selectedLabel(); as selected) {
+              <p class="mb-2">
+                Selected: <strong>{{ selected }}</strong>
+                @if (store.selectedGradient() !== null) {
+                  , gradient
+                  <span [class.sign-pos]="store.selectedGradient()! > 0" [class.sign-neg]="store.selectedGradient()! < 0" data-testid="bp-selected-gradient">{{
+                    signedDecimal(store.selectedGradient()!)
+                  }}</span>
+                  ({{ signWord(store.selectedGradient()!) }})
+                }
+              </p>
+            } @else {
+              <p class="text-body-secondary" data-testid="bp-nudge-empty">Select a value in the map or the table to check its gradient.</p>
+            }
+            <div class="row g-2 align-items-end">
+              <div class="col-12 col-sm-5 col-md-4">
+                <label for="bp-step" class="form-label small mb-1">Step (added to the value)</label>
+                <input
+                  id="bp-step"
+                  type="number"
+                  class="form-control form-control-sm"
+                  inputmode="decimal"
+                  [attr.min]="store.limits()?.step?.min"
+                  [attr.max]="store.limits()?.step?.max"
+                  step="any"
+                  [class.is-invalid]="store.stepError() !== null"
+                  [attr.aria-invalid]="store.stepError() !== null"
+                  aria-describedby="bp-step-error"
+                  [value]="store.step() ?? ''"
+                  (input)="onStep($event)"
+                />
+              </div>
+              <div class="col-auto">
+                <button
+                  type="button"
+                  class="btn btn-sm btn-primary"
+                  data-testid="bp-nudge-button"
+                  [disabled]="!store.canNudge()"
+                  (click)="store.runNudge()"
+                >
+                  Nudge
+                </button>
+              </div>
+            </div>
+            <div id="bp-step-error" class="invalid-feedback d-block" role="alert" data-testid="bp-step-error">{{ store.stepError() }}</div>
+            <p class="small text-body-secondary mt-2">
+              The server changes the value on a temporary copy, recomputes the loss for this window and compares the change with the prediction, gradient x step. The
+              prediction is approximate, and it gets worse with larger steps, because the gradient is only the slope at the starting point.
+            </p>
+            @if (store.nudging()) {
+              <p role="status">Nudging...</p>
+            }
+            @if (store.nudgeError(); as message) {
+              <div class="alert alert-danger py-2" role="alert" data-testid="bp-nudge-error">{{ message }}</div>
+            }
+            @if (store.nudge(); as n) {
+              <dl class="nudge-grid" data-testid="bp-nudge-result">
+                <dt>Value</dt>
+                <dd>{{ n.tensor }}[ {{ n.index }} ]</dd>
+                <dt>Old value</dt>
+                <dd data-testid="bp-old">{{ n.oldValue }}</dd>
+                <dt>New value</dt>
+                <dd data-testid="bp-new">{{ n.newValue }}</dd>
+                <dt>Gradient</dt>
+                <dd>{{ signedDecimal(n.gradient) }}</dd>
+                <dt>Predicted change in loss</dt>
+                <dd data-testid="bp-predicted">{{ signed(n.predictedChange) }} (gradient x step)</dd>
+                <dt>Actual change in loss</dt>
+                <dd data-testid="bp-actual">{{ signed(n.actualChange) }}</dd>
+                <dt>Loss before</dt>
+                <dd>{{ n.lossBefore.toFixed(6) }}</dd>
+                <dt>New loss</dt>
+                <dd data-testid="bp-new-loss">{{ n.lossAfter.toFixed(6) }}</dd>
+              </dl>
+              @if (roundedAway()) {
+                <p class="small text-warning-emphasis" role="note" data-testid="bp-rounded">
+                  The step is too small to change this number: after rounding, the value stayed the same, so the loss did not change.
+                </p>
+              } @else if (roundedDifferent()) {
+                <p class="small text-body-secondary" role="note" data-testid="bp-rounded">
+                  After rounding, the value really changed by {{ n.actualDelta }}, not exactly {{ n.step }}.
+                </p>
+              }
+            }
+          </div>
+        </div>
+      }
+    }
+  }
+</section>

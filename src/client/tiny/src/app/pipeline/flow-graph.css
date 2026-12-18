@@ -1,0 +1,27 @@
+:host { display: block; }
+.choose { min-width: 2.5rem; }
+.choose small { display: block; font-size: 0.6rem; }
+.answer-char { font-size: 1.25rem; }
+.steps { list-style: none; padding: 0; }
+.step { position: relative; border: 1px solid var(--bs-border-color); border-radius: var(--bs-border-radius); padding: 0.75rem; margin-bottom: 1.5rem; animation: appear 400ms backwards; }
+/* The arrow to the next step. */
+.step:not(:last-child)::after { content: '↓'; position: absolute; left: 1rem; bottom: -1.5rem; line-height: 1.5rem; }
+.step:nth-child(2) { animation-delay: 80ms; }
+.step:nth-child(3) { animation-delay: 160ms; }
+.step:nth-child(4) { animation-delay: 240ms; }
+.step:nth-child(5) { animation-delay: 320ms; }
+.step:nth-child(n + 6) { animation-delay: 400ms; }
+.line { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; align-items: center; margin-bottom: 0.25rem; }
+.name { min-width: 12rem; font-size: 0.85rem; }
+.op { display: inline-block; width: 1rem; font-weight: bold; }
+.cells { display: flex; flex-wrap: wrap; gap: 2px; flex: 1 1 12rem; }
+td .cells { flex-wrap: nowrap; }
+.cell { min-width: 3.25rem; padding: 0 0.2rem; text-align: center; font-size: 0.75rem; font-variant-numeric: tabular-nums; border: 1px solid var(--bs-border-color); border-radius: 3px; background: rgb(var(--llm-pos) / var(--a)); }
+.cell.negative { background: rgb(var(--llm-neg) / var(--a)); }
+.cell small { display: block; font-size: 0.6rem; color: var(--bs-secondary-color); }
+.cell.winner { outline: 2px solid var(--bs-success); font-weight: bold; }
+.weight { min-width: 5rem; }
+.bar { display: block; height: 4px; background: var(--bs-primary); }
+@keyframes appear { from { opacity: 0.1; } }
+@media (prefers-reduced-motion: reduce) { .step { animation: none; } }
+@media (forced-colors: active) { .bar { background: CanvasText; } }

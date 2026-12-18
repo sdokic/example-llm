@@ -1,0 +1,153 @@
+<section class="card mb-3" aria-labelledby="logits-title" data-testid="logits">
+   <div class="card-body">
+      <h3 id="logits-title" class="h6">
+         @if (part() === 'norm') {LayerNorm 3 (<code>ln_f</code>)} @else {Logits}, step by step: character [ <span class="text-accent">{{ character() }}</span> ] at position [ <span class="text-accent">{{ store.position() }}</span> ]
+      </h3>
+      @if (part() === 'norm') {
+      <p class="small">
+         The vector after Residual 2 is normalized one last time (<code>ln_f</code>), as in LayerNorm 1 and 2.
+         The next stage compares it with every character.
+      </p>
+      } @else {
+      <p class="small">
+         The normalized vector (<code>ln_f</code>) is compared with every row of the token embedding table
+         <code>tok_emb</code>, which gives one score (logit) per character. This is the same table that turned the
+         input into vectors (tied embeddings), so there are no extra output weights. A higher logit gives a higher
+         probability; softmax does that on the next stage.
+      </p>
+      }
+
+      @if (part() === 'norm' ? before().length === 0 || normed().length === 0 : normed().length === 0 || logits().length === 0) {
+      <p class="small mb-0" data-testid="logits-unavailable">The {{ part() === 'norm' ? 'final norm' : 'logit' }} values are unavailable.</p>
+      } @else {
+      <div class="row g-3 align-items-start" [class.opacity-50]="store.forwardUpdating()">
+         <div class="col-12 col-xl-6">
+            @if (part() === 'norm') {
+            <p class="small mb-1">Final LayerNorm: before → after</p>
+            <div class="d-flex flex-wrap gap-1" role="group" aria-label="ln_f dimensions">
+               @for (v of normed(); track $index; let i = $index) {
+               <button type="button" class="btn btn-sm btn-outline-secondary tabular logit-value" data-group="norm"
+                  [attr.tabindex]="tabStop('norm', i)" [attr.aria-pressed]="isSelected('norm', i)"
+                  [attr.aria-label]="'Dimension ' + i + ': before the norm ' + before()[i] + ', after ' + v"
+                  (click)="select('norm', i)" (keydown)="onKey($event, 'norm', i)">
+                  <span class="d-block small">d{{ i }}</span>{{ before()[i].toFixed(3) }}<span class="d-block">→ {{
+                     v.toFixed(3) }}</span>
+               </button>
+               }
+            </div>
+            }
+            @if (part() === 'logit') {
+            <p class="small mb-1">Logits, one per character. The three highest are ranked.</p>
+            <div class="d-flex flex-wrap gap-1" role="group" aria-label="Logits by character">
+               @for (v of logits(); track $index; let i = $index) {
+               <button type="button" class="btn btn-sm btn-outline-secondary tabular logit-value" data-group="logit"
+                  [attr.tabindex]="tabStop('logit', i)" [attr.aria-pressed]="isSelected('logit', i)"
+                  [attr.aria-label]="'Character ' + characters()[i] + ': logit ' + v + (rank(i) ? ', ' + rank(i) + ' highest' : '')"
+                  (click)="select('logit', i)" (keydown)="onKey($event, 'logit', i)">
+                  <span class="d-block fw-semibold">{{ characters()[i] }}</span>{{ v.toFixed(3) }}
+                  @if (rank(i)) {
+                  <span class="badge text-bg-primary d-block" data-testid="logits-rank">{{ rank(i) }}</span>
+                  }
+               </button>
+               }
+            </div>
+            }
+         </div>
+
+         <div class="col-12 col-xl-6">
+            @if (selected(); as s) {
+            <div class="border rounded p-3" role="region" aria-labelledby="logits-explain-title"
+               data-testid="logits-explain">
+               <h4 id="logits-explain-title" class="h6">
+                  @if (s.group === 'norm') {
+                  How ln_f [ <span class="text-accent">d{{ s.index }}</span> ] was calculated
+                  } @else {
+                  How the logit of [ <span class="text-accent">{{ characters()[s.index] }}</span> ] was calculated
+                  }
+               </h4>
+               @if (norm() || logit()) {
+               <app-math [formula]="formula()" [display]="true" />
+               <div class="form-check small mb-2">
+                  <input class="form-check-input" type="checkbox" id="logits-precision" [checked]="fullPrecision()"
+                     (change)="fullPrecision.set(!fullPrecision())" />
+                  <label class="form-check-label" for="logits-precision">Show full precision</label>
+               </div>
+               }
+
+               @if (norm(); as n) {
+               <p class="small">
+                  x is <code>block0.resid2</code> at this position. Gain and bias are learned numbers from
+                  <code>ln_f.gain</code> and <code>ln_f.bias</code>. ε is {{ epsilon }}, a small constant that avoids
+                  dividing by zero.
+               </p>
+               <p class="small tabular mb-1">x = [@for (v of n.input; track $index) {{{ f(v) }}{{ $last ? '' : ', ' }}}]
+               </p>
+               <ol class="small tabular" data-testid="logits-steps">
+                  <li>Mean μ of the {{ n.input.length }} values: {{ f(n.mean) }}</li>
+                  <li>Variance σ² (mean of the squared differences from μ): {{ f(n.variance) }}</li>
+                  <li>Subtract: {{ f(n.input[s.index]) }} − ({{ f(n.mean) }}) = {{ f(n.centered) }}</li>
+                  <li>Divide by √(σ² + ε): {{ f(n.normalized) }}</li>
+                  <li>Multiply by the gain {{ f(n.gain) }} and add the bias {{ f(n.bias) }}: {{ f(n.result.computed) }}
+                  </li>
+               </ol>
+               <p class="small tabular mb-1" data-testid="logits-result" aria-live="polite">
+                  The model's value is <strong>{{ f(n.result.traced) }}</strong>.
+                  @if (!n.result.matches) {
+               <p class="small text-danger mb-1" role="alert">Warning: the two differ by more than {{ tolerance }}.</p>
+               }
+               }
+
+               @if (logit(); as l) {
+               <p class="small">
+                  The inputs are <code>ln_f</code> at this position. The weights are row {{ s.index }} of
+                  <code>tok_emb</code>, the embedding of {{ characters()[s.index] }}. There is no bias.
+               </p>
+               <div class="table-responsive">
+                  <table class="table table-sm tabular small table-wider mb-1" data-testid="logits-terms">
+                     <thead>
+                        <tr>
+                           <th scope="col">d</th>
+                           <th scope="col" class="text-end">ln_f[ d ]</th>
+                           <th scope="col" class="text-end">tok_emb[ {{ s.index }} ][ d ]</th>
+                           <th scope="col" class="text-end">Product</th>
+                        </tr>
+                     </thead>
+                     <tbody>
+                        @for (t of l.terms; track $index) {
+                        <tr>
+                           <th scope="row">{{ $index }}</th>
+                           <td class="text-end">{{ f(t.input) }}</td>
+                           <td class="text-end">{{ f(t.weight) }}</td>
+                           <td class="text-end">{{ f(t.product) }}</td>
+                        </tr>
+                        }
+                     </tbody>
+                     <tfoot>
+                        <tr class="table-active fw-bold">
+                           <th scope="row" colspan="3" class="text-warning-emphasis">Sum of products</th>
+                           <td class="text-end text-warning-emphasis" data-testid="logits-sum">{{ f(l.sum) }}</td>
+                        </tr>
+                     </tfoot>
+                  </table>
+               </div>
+               <p class="small tabular mb-1" data-testid="logits-result" aria-live="polite">
+                  The model's logit is
+                  <strong>{{ f(l.result.traced) }}</strong>.
+               </p>
+               @if (!l.result.matches) {
+               <p class="small text-danger mb-1" role="alert">Warning: the two differ by more than {{ tolerance }}.</p>
+               }
+               }
+
+               @if (norm() || logit()) {
+               <p class="small text-body-secondary mb-0">Shown values are rounded, so the last digit can differ.</p>
+               } @else {
+               <p class="small mb-0">The calculation is unavailable: the trace or the weights lack a needed value.</p>
+               }
+            </div>
+            }
+         </div>
+      </div>
+      }
+   </div>
+</section>

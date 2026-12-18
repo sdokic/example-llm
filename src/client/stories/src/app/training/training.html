@@ -1,0 +1,78 @@
+<h2 class="h4">Training</h2>
+<p class="text-body-secondary">
+  How the model learned: it saw stories from the training slice, guessed the next token, and its weights were nudged
+  each time it was wrong. These numbers were recorded when the model was trained on this machine.
+</p>
+
+@switch (store.state()) {
+  @case ('loading') {
+    <div class="alert alert-info" role="status" data-testid="training-loading">Loading the training run…</div>
+  }
+  @case ('failed') {
+    <div class="alert alert-warning" role="alert" data-testid="training-failed">
+      <p class="mb-2">The training run could not be loaded: {{ store.error() }}</p>
+      <button type="button" class="btn btn-primary btn-sm" (click)="store.load()">Retry</button>
+    </div>
+  }
+  @case ('missing') {
+    <div class="alert alert-warning" role="alert" data-testid="training-missing">
+      <h3 class="h5">No training run files</h3>
+      <p>{{ store.reason() }}</p>
+      @if (store.howToFix().length > 0) {
+        <p class="mb-1">To produce them, run:</p>
+        @for (c of store.howToFix(); track $index) {
+          <pre class="command mb-2"><code>{{ c }}</code></pre>
+        }
+      }
+      <button type="button" class="btn btn-primary btn-sm" (click)="store.load()">Retry</button>
+    </div>
+  }
+}
+
+@if (store.state() === 'ready') {
+  <app-run-summary />
+
+  <section class="card card-body mb-3" aria-labelledby="loss-heading" data-testid="loss-section">
+    <h3 id="loss-heading" class="h5">Loss</h3>
+    <app-loss-chart />
+
+    @if (store.selectedRow(); as row) {
+      <p class="mb-2" role="status" data-testid="readout">
+        <strong>Step {{ row.step.toLocaleString('en-US') }}</strong>: training loss {{ row.trainLoss.toFixed(4) }},
+        @if (row.validationLoss !== null) {
+          validation loss {{ row.validationLoss.toFixed(4) }},
+        } @else {
+          validation loss not measured at this step,
+        }
+        learning rate {{ row.learningRate.toPrecision(3) }}, gradient norm {{ row.gradNorm.toFixed(3) }},
+        {{ row.tokensPerSecond.toFixed(0) }} tokens per second, {{ row.elapsedSeconds.toFixed(0) }} s elapsed.
+      </p>
+    }
+    <app-data-table />
+  </section>
+
+  <section class="card card-body mb-3" aria-labelledby="lr-heading">
+    <h3 id="lr-heading" class="h5">Learning rate</h3>
+    <p class="small text-body-secondary">
+      The learning rate sets how big each weight update is. It rises during a short warm-up, then falls smoothly.
+    </p>
+    <app-lr-chart />
+  </section>
+
+  <app-settings-table />
+}
+
+<section class="card card-body mb-3" aria-labelledby="limits-heading" data-testid="limits">
+  <h3 id="limits-heading" class="h5">What this model is, and what it is not</h3>
+  @if (models.model(); as m) {
+    <ul class="mb-2">
+      @for (n of m.notices; track $index) {
+        <li>{{ n }}</li>
+      }
+    </ul>
+  }
+  <p class="mb-0" data-testid="one-run">
+    These results come from one run, with one seed, on one machine. A different seed or a different computer would give
+    different numbers and different stories.
+  </p>
+</section>

@@ -1,0 +1,85 @@
+<section class="mt-2" aria-labelledby="tl-title" data-testid="timeline">
+  <h3 id="tl-title" class="h6 mb-1">Timeline</h3>
+  <p class="small text-body-secondary mb-1">
+    One entry per step. The bars are the probabilities the sampler drew from, after temperature and top-k, so they can
+    differ from the raw probabilities in the Explore tab.
+    @if (forced()) {
+      Temperature 0 or top-k 1 leaves one candidate, so every choice was forced.
+    }
+  </p>
+  @if (steps().length === 0) {
+    <p class="small text-body-secondary" data-testid="timeline-empty">No steps yet. Generate to fill the timeline.</p>
+  } @else {
+    @if (hasEarlier()) {
+      <button type="button" class="btn btn-outline-secondary btn-sm mb-1" (click)="earlier()">Show earlier</button>
+    }
+    <ol class="list-unstyled tl-list mb-1" [attr.start]="page().from" data-testid="timeline-list">
+      @for (s of visible(); track s.step) {
+        @let sm = summary(s);
+        <li class="tl-entry" [class.tl-selected]="selected() === s.step" data-testid="timeline-entry">
+          <button type="button" class="tl-button" [attr.aria-pressed]="selected() === s.step" (click)="select(s.step)">
+            <span class="tl-head">
+              <span class="text-body-secondary">Step {{ s.step }}</span>
+              <span class="tl-chosen font-monospace">{{ label(s.token).symbol }}</span>
+              <span>{{ percent(s.probabilities[s.token]) }}</span>
+            </span>
+            @if (sm.note; as n) {
+              <span class="small d-block">{{ n }}</span>
+            }
+            <span class="tl-cands">
+              @for (c of sm.top; track c.token) {
+                <span class="tl-cand" [class.tl-cand-chosen]="c.chosen" [class.tl-cand-out]="c.excluded">
+                  <span class="font-monospace tl-sym">{{ c.chosen ? '▶' : '' }}{{ c.label.symbol }}</span>
+                  <span class="tl-bar" aria-hidden="true"><span class="tl-fill" [style.width.%]="c.probability * 100"></span></span>
+                  <span class="tl-pct">{{ percent(c.probability) }}{{ c.excluded ? ' excluded by top-k' : '' }}</span>
+                </span>
+              }
+              <span class="tl-cand small text-body-secondary">others ({{ sm.otherCount }}): {{ percent(sm.others) }}</span>
+            </span>
+          </button>
+        </li>
+      }
+    </ol>
+    @if (hasLater()) {
+      <button type="button" class="btn btn-outline-secondary btn-sm mb-1" (click)="later()">Show later</button>
+    }
+    @if (steps().length > visible().length) {
+      <p class="small text-body-secondary mb-1">
+        Showing steps {{ page().from }} to {{ page().to - 1 }} of {{ steps().length }}.
+      </p>
+    }
+  }
+
+  @if (detail(); as d) {
+    <div class="border rounded p-2 mt-2" role="group" aria-labelledby="tl-detail-title" data-testid="timeline-detail">
+      <p id="tl-detail-title" class="small fw-semibold mb-1">Step {{ d.index }}: full distribution</p>
+      <p class="small mb-1">
+        The model read <span class="font-monospace generated ctx-in" data-testid="detail-window">{{ d.window }}</span>
+        (from character {{ d.step.contextStart }}) and produced
+        <span class="font-monospace ctx-new">{{ label(d.step.token).symbol }}</span>. Text produced so far:
+        <span class="font-monospace generated generated-text" data-testid="detail-produced">{{ d.produced }}</span>
+      </p>
+      <div class="table-responsive">
+        <table class="table table-sm small mb-1" data-testid="detail-table">
+          <caption class="visually-hidden">Probability of each token at step {{ d.index }}, most likely first</caption>
+          <thead>
+            <tr><th scope="col">Token</th><th scope="col">Probability</th><th scope="col">Status</th></tr>
+          </thead>
+          <tbody>
+            @for (r of d.rows; track r.token) {
+              <tr [class.fw-bold]="r.status === 'chosen'">
+                <th scope="row" class="font-monospace">{{ r.label.symbol }} <span class="visually-hidden">{{ r.label.name }}</span></th>
+                <td>{{ percent(r.probability) }}</td>
+                <td>{{ r.status === 'chosen' ? '▶ chosen' : r.status }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <button type="button" class="btn btn-outline-secondary btn-sm" (click)="show()">Show in pipeline</button>
+      @if (notice(); as n) {
+        <span class="small ms-2" data-testid="timeline-notice">{{ n }}</span>
+      }
+    </div>
+  }
+</section>

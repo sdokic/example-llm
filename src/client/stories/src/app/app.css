@@ -1,0 +1,9 @@
+.skip-link {
+  position: absolute;
+  left: 0.5rem;
+  top: 0.5rem;
+  z-index: 10;
+}
+.summary {
+  min-width: 14rem;
+}

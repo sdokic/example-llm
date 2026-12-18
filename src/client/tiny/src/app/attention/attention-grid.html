@@ -1,0 +1,81 @@
+<div class="attn-scroll">
+  <svg
+    class="attn-svg"
+    [attr.viewBox]="'0 0 ' + width() + ' ' + height()"
+    [style.max-width.px]="width() * 1.4"
+    [style.min-width.px]="width()"
+    role="group"
+    [attr.aria-describedby]="describedBy()"
+    [attr.aria-label]="'Head ' + head() + ' attention grid. Rows are the reading position, columns the position looked at.'"
+  >
+    <defs>
+      <pattern [attr.id]="'hatch-' + head()" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+        <line x1="0" y1="0" x2="0" y2="5" class="attn-hatch" stroke-width="2" />
+      </pattern>
+      <pattern [attr.id]="'neg-' + head()" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
+        <line x1="0" y1="0" x2="0" y2="6" class="attn-neg-mark" stroke-width="2" />
+      </pattern>
+    </defs>
+
+    @for (p of positions(); track p) {
+      <text class="attn-axis" [attr.x]="cellX(p) + cell / 2" [attr.y]="marginTop - 4" text-anchor="middle">
+        {{ labels()[p] }}<tspan class="attn-pos" dx="1">{{ p }}</tspan>
+      </text>
+      <text
+        class="attn-axis"
+        [class.attn-axis-selected]="selectedRow() === p"
+        [attr.x]="marginLeft - 4"
+        [attr.y]="cellY(p) + cell / 2 + 4"
+        text-anchor="end"
+      >
+        {{ labels()[p] }}<tspan class="attn-pos" dx="1">{{ p }}</tspan>
+      </text>
+    }
+
+    @for (c of cells(); track $index) {
+      @if (c.masked) {
+        <rect class="attn-masked" [attr.x]="c.x" [attr.y]="c.y" [attr.width]="cell" [attr.height]="cell"
+          [attr.fill]="'url(#hatch-' + head() + ')'" aria-hidden="true" />
+      } @else {
+        <rect class="attn-bg" [attr.x]="c.x" [attr.y]="c.y" [attr.width]="cell" [attr.height]="cell" aria-hidden="true" />
+        <rect
+          class="attn-cell"
+          [class.neg]="c.negative"
+          [class.pos]="!c.negative"
+          [attr.x]="c.x"
+          [attr.y]="c.y"
+          [attr.width]="cell"
+          [attr.height]="cell"
+          [style.fill-opacity]="c.opacity"
+          [attr.data-row]="c.row"
+          [attr.data-col]="c.col"
+          [attr.tabindex]="tabIndex(c)"
+          role="button"
+          [attr.aria-current]="selectedRow() === c.row ? 'true' : null"
+          [attr.aria-pressed]="selectedCell() ? selectedCell()!.row === c.row && selectedCell()!.col === c.col : null"
+          [class.attn-cell-selected]="selectedCell()?.row === c.row && selectedCell()?.col === c.col"
+          (click)="select(c)"
+          (keydown)="onKey($event, c)"
+        >
+          <title>{{ c.text }}</title>
+        </rect>
+        @if (c.negative) {
+          <rect class="attn-neg" [attr.x]="c.x" [attr.y]="c.y" [attr.width]="cell" [attr.height]="cell"
+            [attr.fill]="'url(#neg-' + head() + ')'" [style.opacity]="c.opacity" pointer-events="none" aria-hidden="true" />
+        }
+      }
+    }
+
+    @if (selectedRow() !== null) {
+      <rect
+        class="attn-row-outline"
+        [attr.x]="marginLeft - 2"
+        [attr.y]="cellY(selectedRow()!) - 1"
+        [attr.width]="size() * step"
+        [attr.height]="cell + 2"
+        fill="none"
+        pointer-events="none"
+      />
+    }
+  </svg>
+</div>

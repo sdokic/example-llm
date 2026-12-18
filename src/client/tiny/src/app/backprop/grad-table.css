@@ -1,0 +1,6 @@
+.grad-wrap { max-width: 100%; overflow-x: auto; }
+.grad-table { font-size: 0.8rem; white-space: nowrap; }
+.grad-cell { background: rgb(var(--llm-pos) / var(--a, 0)); font-variant-numeric: tabular-nums; }
+.grad-cell.negative { background: rgb(var(--llm-neg) / var(--a, 0)); }
+.grad-row-on th, .grad-row-on td { outline: 2px solid var(--bs-primary); outline-offset: -2px; }
+.grad-wrap:focus-visible { outline: 2px solid var(--bs-primary); outline-offset: 2px; }

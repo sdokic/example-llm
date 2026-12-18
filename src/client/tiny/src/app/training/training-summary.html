@@ -1,0 +1,43 @@
+<section aria-labelledby="training-summary-title" class="mb-3" data-testid="training-summary">
+  <h3 id="training-summary-title" class="h6">Run summary</h3>
+  <div class="row g-2" [attr.data-testid]="store.finalLosses() ? 'final-losses' : null">
+    <div class="col-12 col-sm-6 col-xl-3">
+      <dl class="summary-card border rounded p-3 mb-0 h-100" data-testid="step-card">
+        <dt>Reported step</dt>
+        <dd class="metric tabular mb-1">{{ current()?.step ?? '—' }}<span class="small fw-normal"> / {{ store.totalSteps() || '—' }}</span></dd>
+        <dd class="small text-body-secondary mb-0" data-testid="train-step">
+          @if (current(); as values) {
+            {{ store.finalLosses() ? 'final report' : 'loss report' }} at step {{ values.step }} of {{ store.totalSteps() }}
+          } @else {
+            {{ store.status() === 'idle' ? 'No run yet.' : 'No loss report received.' }}
+          }
+        </dd>
+      </dl>
+    </div>
+    @for (field of ['training', 'validation']; track field) {
+      <div class="col-12 col-sm-6 col-xl-3">
+        <dl class="summary-card border rounded p-3 mb-0 h-100" [attr.data-testid]="field + '-loss-card'">
+          <dt>{{ field === 'training' ? 'Training loss' : 'Validation loss' }}</dt>
+          <dd class="metric tabular mb-1">{{ (field === 'training' ? current()?.training : current()?.validation)?.toFixed(4) ?? '—' }}</dd>
+          <dd class="small text-body-secondary mb-0">
+            @if (current(); as values) {
+              {{ store.finalLosses() ? 'Final' : 'Report' }} · step {{ values.step }}
+            } @else { Waiting for a loss report. }
+          </dd>
+        </dl>
+      </div>
+    }
+    <div class="col-12 col-sm-6 col-xl-3">
+      <dl class="summary-card border rounded p-3 mb-0 h-100" data-testid="loss-change-card">
+        <dt>Change since start</dt>
+        <dd class="tabular mb-1" data-testid="training-change"><span class="small">Training: </span><strong>{{ change(current()?.training ?? null, store.initialLosses()?.training ?? null) }}</strong></dd>
+        <dd class="tabular mb-1" data-testid="validation-change"><span class="small">Validation: </span><strong>{{ change(current()?.validation ?? null, store.initialLosses()?.validation ?? null) }}</strong></dd>
+        <dd class="small text-body-secondary mb-0">
+          @if (!current()) { Waiting for a loss report. }
+          @else if (!store.initialLosses()) { Step-0 loss report unavailable. }
+          @else { Current minus step 0, in loss units. }
+        </dd>
+      </dl>
+    </div>
+  </div>
+</section>
